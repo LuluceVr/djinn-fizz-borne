@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0714" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vos cartes — Djinn Fizz</title>
+  <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/main.css" />
+</head>
+<body>
+  <header>
+    <img src="/images/portrait-animateur.jpg" alt="" width="56" height="56" />
+    <div><h1 id="titre">Djinn Fizz</h1><p id="duree"></p></div>
+    <button type="button" class="hidden" id="btn-cacher">Cacher</button>
+  </header>
+
+  <main>
+    <section data-vue="message"><p id="message" role="status">Le Djinn prépare vos cartes…</p><button type="button" class="btn hidden" id="btn-recharger">Réessayer</button></section>
+
+    <section data-vue="porte" class="hidden">
+      <div class="medaille" aria-hidden="true">18<sup>+</sup></div>
+      <h2 id="porte-titre"></h2>
+      <p>Ces cartes sont réservées aux adultes. Trouvez un coin tranquille : elles ne regardent que vous.</p>
+      <button type="button" class="btn" id="btn-majeur">J'ai 18 ans ou plus</button>
+    </section>
+
+    <section data-vue="main" class="hidden">
+      <nav id="onglets">
+        <button type="button" data-pile="main" aria-pressed="true"></button>
+        <button type="button" data-pile="defausse" aria-pressed="false"></button>
+      </nav>
+      <div class="niveaux hidden" id="niveaux">
+        <button type="button" data-niveau="Tendre" aria-pressed="true">Tendre</button>
+        <button type="button" data-niveau="Complice" aria-pressed="false">Complice</button>
+        <button type="button" data-niveau="Audacieux" aria-pressed="false">Audacieux</button>
+      </div>
+      <div class="pile" id="pile"></div>
+      <p class="vide hidden" id="vide"></p>
+      <button type="button" class="btn hidden" id="btn-tirer">Tirer une carte</button>
+    </section>
+  </main>
+
+  <dialog id="grande" aria-labelledby="g-entete">
+    <p class="entete" id="g-entete"></p>
+    <p class="texte" id="g-texte"></p>
+    <button type="button" class="chrono hidden" id="g-chrono"></button>
+    <p class="boutique" id="g-boutique"></p>
+    <button type="button" class="btn" id="g-jouer">🎯 Jouer / Défausser cette carte</button>
+    <button type="button" class="lien" id="g-fermer">La garder pour plus tard</button>
+  </dialog>
+
+  <footer><a href="/a2i.html">Designed &amp; powered by <img src="/images/a2i-lettres.svg" alt="A²i" width="34" height="31" /></a></footer>
+  <script src="/main.js"></script>
+</body>
+</html>

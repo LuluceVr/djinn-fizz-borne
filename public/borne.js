@@ -1,0 +1,1070 @@
+/* ================= ÉTAT GLOBAL ================= */
+let currentPersona = "animateur";
+let chatHistory = [];
+let boutiquePosters = []; /* dossier affiches/ */
+let postersList = []; /* les mêmes, plus celles ajoutées par le client en cours */
+let selectedPoster = null;
+let capturedSelfieBase64 = null;
+let majeur = false;
+/* Change à chaque client : une réponse demandée par le précédent n'est jamais montrée au suivant */
+let visite = 0;
+let generation = null; /* permet d'abandonner la création d'affiche en cours */
+let mediaStream = null;
+let currentAudio = null;
+let mouthTimer = null;
+let mouthStopTimer = null;
+let mouthFrame = null;
+let progressTimer = null;
+
+const VOICE_KEY = "djinn_fizz_voice_v1";
+
+/* ================= IMAGES PAR PERSONA ================= */
+const personaSprites = {
+  animateur: {
+    closed: "images/djinn-1-ferme.webp",
+    open: "images/djinn-1-ouvert.webp"
+  },
+  professeur: {
+    closed: "images/djinn-2-ferme.webp",
+    open: "images/djinn-2-ouvert.webp"
+  },
+  voyant: {
+    closed: "images/djinn-3-ferme.webp",
+    open: "images/djinn-3-ouvert.webp"
+  }
+};
+personaSprites.jeux = personaSprites.animateur; /* l'Animateur mène aussi les jeux */
+
+/* Préchargement des sprites pour éviter tout clignotement */
+/* Références conservées : sinon le navigateur peut libérer les images et la bouche prend du retard */
+const preloadedSprites = [];
+Object.values(personaSprites).forEach(({ closed, open }) => {
+  [closed, open].forEach((src) => {
+    const img = new Image();
+    img.src = src;
+    preloadedSprites.push(img);
+  });
+});
+
+/* ================= RÉFÉRENCES DOM ================= */
+const djinnImg = document.getElementById("djinn-img");
+const speechBubble = document.getElementById("speech-bubble");
+const personaRole = document.getElementById("persona-role");
+
+const modeBtns = document.querySelectorAll(".tab");
+const panels = {
+  animateur: document.getElementById("panel-animateur"),
+  jeux: document.getElementById("panel-jeux"),
+  professeur: document.getElementById("panel-professeur"),
+  voyant: document.getElementById("panel-voyant")
+};
+
+const porte18 = document.getElementById("porte-18");
+const stepPosters = document.getElementById("step-posters");
+const stepSelfie = document.getElementById("step-selfie");
+const stepResult = document.getElementById("step-result");
+
+const postersGrid = document.getElementById("posters-grid");
+const btnAddPoster = document.getElementById("btn-add-poster");
+const inputAddPoster = document.getElementById("input-add-poster");
+
+const webcamVideo = document.getElementById("webcam-video");
+const selfiePreviewImg = document.getElementById("selfie-preview-img");
+const cameraFallback = document.getElementById("camera-fallback");
+const cameraAttente = document.getElementById("camera-attente");
+const cameraMessage = document.getElementById("camera-message");
+const cameraOpenTab = document.getElementById("camera-open-tab");
+const cameraRetry = document.getElementById("camera-retry");
+const captureCanvas = document.getElementById("capture-canvas");
+
+const captureControls = document.getElementById("capture-controls");
+const validateControls = document.getElementById("validate-controls");
+const btnBackPosters = document.getElementById("btn-back-posters");
+const btnImportPhoto = document.getElementById("btn-import-photo");
+const inputSelfieFile = document.getElementById("input-selfie-file");
+const btnCapturePhoto = document.getElementById("btn-capture-photo");
+const btnRetakePhoto = document.getElementById("btn-retake-photo");
+const btnGenerateSwap = document.getElementById("btn-generate-swap");
+
+const accord = document.getElementById("accord");
+const cachets = document.getElementById("cachets");
+
+const magicLoader = document.getElementById("magic-loader");
+const magicProgressCircle = document.getElementById("magic-progress-circle");
+const magicPercent = document.getElementById("magic-percent");
+const magicStepText = document.getElementById("magic-step-text");
+
+const resultImg = document.getElementById("result-img");
+const resultPosterTrigger = document.getElementById("result-poster-trigger");
+const qrBox = document.getElementById("qr-box");
+const qrPhoto = document.getElementById("qr-photo");
+const btnAnotherPoster = document.getElementById("btn-another-poster");
+
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightbox-img");
+const btnCloseLightbox = document.getElementById("btn-close-lightbox");
+
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const btnNextClient = document.getElementById("btn-next-client");
+const btnVoice = document.getElementById("btn-voice");
+
+/* ================= BULLE DU DJINN ================= */
+/* Le texte vient aussi de l'IA et des noms de fichiers : il est échappé, seul **gras** est mis en forme */
+/* Espace insécable avant « ! ? : ; » : le signe ne passe jamais seul à la ligne */
+const typo = (texte) => texte.replace(/ ([!?:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+function ecrireBulle(texte) {
+  speechBubble.textContent = "";
+  typo(texte).split(/\*\*(.+?)\*\*/).forEach((morceau, i) => {
+    speechBubble.append(i % 2 ? Object.assign(document.createElement("strong"), { textContent: morceau }) : morceau);
+  });
+  speechBubble.scrollTop = 0;
+}
+
+/* ================= EXPRESSIONS FORTE DU DJINN (PAR PERSONA) ================= */
+/* Noms de fichiers exacts du listing du dossier images/ */
+const personaExpressions = {
+  animateur: {
+    reflexion: "images/djinn-1-reflexion.webp",
+    clindoeil: "images/djinn-1-clindoeil.webp"
+  },
+  professeur: {
+    reflexion: "images/djinn-2-reflexion.webp",
+    clindoeil: "images/djinn-2-clindoeil.webp"
+  },
+  voyant: {
+    reflexion: "images/djinn-3-reflexion.webp",
+    clindoeil: "images/djinn-3-clindoeil.webp"
+  }
+};
+personaExpressions.jeux = personaExpressions.animateur;
+
+/* L'expression « Émerveillé » n'existe que pour le persona 1 (djinn-1-emerveille.webp) */
+const EMERVEILLE_SPRITE = "images/djinn-1-emerveille.webp";
+
+function currentClosedSprite() {
+  return (personaSprites[currentPersona] || personaSprites.animateur).closed;
+}
+
+function currentExpressionSprite(key) {
+  if (key === "emerveille") return EMERVEILLE_SPRITE;
+  const exprs = personaExpressions[currentPersona] || personaExpressions.animateur;
+  return exprs[key];
+}
+
+/* Préchargement des expressions (les images manquantes seront ignorées via le repli onerror) */
+Object.values(personaExpressions).forEach((exprs) => {
+  Object.values(exprs).forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+});
+const preloadEmerveille = new Image();
+preloadEmerveille.src = EMERVEILLE_SPRITE;
+
+const avatarWrapper = document.getElementById("avatar-wrapper");
+let expressionTimer = null;
+let pendingWink = false;
+
+/* Repli automatique : si une image est manquante, on retombe sur le sprite fermé du persona actif */
+djinnImg.addEventListener("error", () => {
+  const fallback = currentClosedSprite();
+  const fallbackAbsolute = new URL(fallback, window.location.href).href;
+  if (djinnImg.src !== fallback && djinnImg.src !== fallbackAbsolute) {
+    djinnImg.src = fallback;
+  }
+});
+
+/* ================= GESTION DES ÉTATS DE L'AVATAR (.avatar-wrapper) ================= */
+function setAvatarState(state) {
+  avatarWrapper.classList.remove("state-idle", "state-listening", "state-bounce");
+  avatarWrapper.classList.add(state || "state-idle");
+}
+
+/* Effet « réflexion » : aura pulsée + perles de pensée pendant l'attente */
+function setThinking(on) {
+  if (on) {
+    avatarWrapper.classList.add("state-thinking");
+  } else {
+    avatarWrapper.classList.remove("state-thinking");
+  }
+}
+
+function triggerAvatarBounce() {
+  avatarWrapper.classList.remove("state-bounce");
+  void avatarWrapper.offsetWidth; /* reflow pour relancer l'animation */
+  avatarWrapper.classList.add("state-bounce");
+  setTimeout(() => {
+    if (!avatarWrapper.classList.contains("state-listening")) {
+      avatarWrapper.classList.remove("state-bounce");
+      setAvatarState("state-idle");
+    }
+  }, 600);
+}
+
+/* Affiche une expression forte pendant durationMs, avec rebond dynamique si pop = true */
+function showExpression(key, durationMs, pop = false) {
+  if (expressionTimer) {
+    clearTimeout(expressionTimer);
+    expressionTimer = null;
+  }
+  djinnImg.src = currentExpressionSprite(key);
+  if (pop) {
+    avatarWrapper.classList.remove("expr-pop");
+    void avatarWrapper.offsetWidth;
+    avatarWrapper.classList.add("expr-pop");
+    triggerAvatarBounce();
+  }
+  expressionTimer = setTimeout(() => {
+    expressionTimer = null;
+    avatarWrapper.classList.remove("expr-pop");
+    djinnImg.src = currentClosedSprite();
+  }, durationMs);
+}
+
+/* Annule toute expression en cours et revient au sprite fermé */
+function clearExpression() {
+  if (expressionTimer) {
+    clearTimeout(expressionTimer);
+    expressionTimer = null;
+  }
+  avatarWrapper.classList.remove("expr-pop");
+  djinnImg.src = currentClosedSprite();
+}
+
+/* ================= ANIMATION BOUCHE & AUDIO DJINN ================= */
+const MOUTH_STEP = 0.02; /* analyse de la voix par pas de 20 ms */
+const MOUTH_LEAD = 0.03; /* légère avance, pour compenser l'affichage de l'image */
+
+/* Arrête tout mouvement de bouche, y compris les minuteurs d'une réplique précédente */
+function haltMouth() {
+  clearInterval(mouthTimer);
+  clearTimeout(mouthStopTimer);
+  cancelAnimationFrame(mouthFrame);
+  mouthTimer = mouthStopTimer = mouthFrame = null;
+  djinnImg.classList.remove("speaking");
+}
+
+function startMouthAnimation() {
+  haltMouth();
+  clearExpression();
+  djinnImg.classList.add("speaking");
+  let isOpen = false;
+  const sprites = personaSprites[currentPersona] || personaSprites.animateur;
+  mouthTimer = setInterval(() => {
+    isOpen = !isOpen;
+    djinnImg.src = isOpen ? sprites.open : sprites.closed;
+  }, 170);
+}
+
+/* Analyse le volume de la voix : bouche ouverte sur les syllabes, fermée entre elles et pendant les pauses */
+async function buildMouthCues(audioBase64) {
+  const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
+  const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const buffer = await new OfflineCtx(1, 1, 24000).decodeAudioData(bytes.buffer);
+  const samples = buffer.getChannelData(0);
+  const size = Math.round(buffer.sampleRate * MOUTH_STEP);
+
+  const levels = [];
+  for (let i = 0; i < samples.length; i += size) {
+    const end = Math.min(i + size, samples.length);
+    let sum = 0;
+    for (let j = i; j < end; j++) sum += samples[j] * samples[j];
+    levels.push(Math.sqrt(sum / (end - i)));
+  }
+
+  const average = (list, center, radius) => {
+    const part = list.slice(Math.max(0, center - radius), center + radius + 1);
+    return part.reduce((total, v) => total + v, 0) / part.length;
+  };
+  const smooth = levels.map((_, i) => average(levels, i, 1));
+  const loud = [...levels].sort((x, y) => x - y)[Math.floor(levels.length * 0.95)] || 0;
+  const silence = loud * 0.12;
+  const cues = smooth.map((v, i) => v > silence && v >= average(smooth, i, 7) * 0.95);
+
+  /* Supprime les battements de moins de 60 ms, qui feraient clignoter l'image */
+  for (let start = 0; start < cues.length; ) {
+    let end = start + 1;
+    while (end < cues.length && cues[end] === cues[start]) end++;
+    if (start > 0 && end - start < 3) cues.fill(cues[start - 1], start, end);
+    start = end;
+  }
+  return cues;
+}
+
+/* Suit la position réelle de lecture : la bouche reste calée même si le son démarre en retard ou se met en pause */
+function followVoice(audio, cues) {
+  haltMouth();
+  clearExpression();
+  djinnImg.classList.add("speaking");
+  const sprites = personaSprites[currentPersona] || personaSprites.animateur;
+  let wasOpen = false;
+  const tick = () => {
+    const isOpen = !audio.paused && !!cues[Math.floor((audio.currentTime + MOUTH_LEAD) / MOUTH_STEP)];
+    if (isOpen !== wasOpen) {
+      djinnImg.src = isOpen ? sprites.open : sprites.closed;
+      wasOpen = isOpen;
+    }
+    mouthFrame = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function stopMouthAnimation() {
+  haltMouth();
+  const sprites = personaSprites[currentPersona] || personaSprites.animateur;
+  djinnImg.src = sprites.closed;
+  /* Clin d'œil complice en fin de réplique du tchat */
+  if (pendingWink) {
+    pendingWink = false;
+    showExpression("clindoeil", 1500, true);
+  }
+}
+
+/* ================= VOIX À LA DEMANDE ================= */
+/* La voix est payante : désactivée par défaut, le choix est mémorisé sur cette tablette */
+let voiceEnabled = false;
+try {
+  voiceEnabled = localStorage.getItem(VOICE_KEY) === "on";
+} catch { /* stockage bloqué : la voix reste désactivée */ }
+
+function renderVoiceButton() {
+  btnVoice.setAttribute("aria-checked", String(voiceEnabled));
+  btnVoice.querySelector("use").setAttribute("href", voiceEnabled ? "#ico-voix-oui" : "#ico-voix-non");
+  btnVoice.querySelector("span").textContent = voiceEnabled ? "Voix : oui" : "Voix : non";
+}
+
+btnVoice.addEventListener("click", () => {
+  voiceEnabled = !voiceEnabled;
+  renderVoiceButton();
+  try {
+    localStorage.setItem(VOICE_KEY, voiceEnabled ? "on" : "off");
+  } catch { /* stockage bloqué : le choix vaut jusqu'au rechargement */ }
+
+  if (!voiceEnabled && currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+    stopMouthAnimation();
+  }
+});
+renderVoiceButton();
+
+async function speakText(text, audioBase64 = null) {
+  ecrireBulle(text);
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+
+  if (!audioBase64 || !voiceEnabled) {
+    startMouthAnimation();
+    const duration = Math.min(3500, Math.max(1200, text.length * 45));
+    mouthStopTimer = setTimeout(stopMouthAnimation, duration);
+    return;
+  }
+
+  const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
+  currentAudio = audio;
+  let cues = null;
+  try {
+    cues = await buildMouthCues(audioBase64);
+  } catch (err) {
+    console.warn("Analyse de la voix impossible, animation simple :", err);
+  }
+  if (currentAudio !== audio) return; /* une autre action a pris le relais pendant l'analyse */
+
+  const finish = () => {
+    if (currentAudio === audio) stopMouthAnimation();
+  };
+  audio.onplaying = () => {
+    if (currentAudio !== audio) return;
+    if (cues) followVoice(audio, cues);
+    else startMouthAnimation();
+  };
+  audio.onended = finish;
+  audio.onerror = finish;
+  audio.play().catch(finish);
+}
+
+/* ================= CHARGEMENT DYNAMIQUE DES AFFICHES ================= */
+async function loadPosters() {
+  let serverPosters = [];
+  try {
+    const res = await fetch("/api/list-affiches");
+    if (res.ok) {
+      serverPosters = await res.json();
+    }
+  } catch (err) {
+    console.error("Erreur chargement /api/list-affiches :", err);
+  }
+
+  boutiquePosters = serverPosters;
+  postersList = [...boutiquePosters];
+  if (majeur) renderPosters();
+}
+
+function renderPosters() {
+  postersGrid.textContent = "";
+  if (!postersList.length) {
+    postersGrid.append(Object.assign(document.createElement("p"), {
+      className: "posters-vide muted",
+      textContent: "Aucune affiche pour l'instant. Ajoutez la vôtre avec le bouton ci-dessus."
+    }));
+    return;
+  }
+
+  postersList.forEach((poster) => {
+    const card = Object.assign(document.createElement("button"), { type: "button", className: "poster-card" });
+    card.classList.toggle("selected", selectedPoster?.src === poster.src);
+    card.append(
+      Object.assign(document.createElement("img"), { loading: "lazy", alt: "", src: poster.src }),
+      Object.assign(document.createElement("span"), { textContent: poster.title })
+    );
+    card.addEventListener("click", () => selectPoster(poster));
+    postersGrid.append(card);
+  });
+}
+
+function selectPoster(poster) {
+  selectedPoster = poster;
+  triggerAvatarBounce(); /* rebond à l'action */
+  openSelfieStep();
+  speakText("Excellent choix ! Donnez-moi votre accord, puis prenez la pose.");
+}
+
+/* ================= PORTE 18+ (STUDIO ET JEUX) ================= */
+function ouvrirPortes(ouvert) {
+  majeur = ouvert;
+  Jeux.ouvrir(ouvert);
+  porte18.classList.toggle("hidden", ouvert);
+  stepPosters.classList.toggle("hidden", !ouvert);
+  if (ouvert) renderPosters();
+  else postersGrid.textContent = "";
+}
+
+document.getElementById("btn-majeur").addEventListener("click", () => {
+  ouvrirPortes(true);
+  speakText("Entrez, entrez ! Choisissez l'affiche dont vous serez la vedette.");
+});
+["btn-mineur", "btn-mineur-jeux"].forEach((id) => document.getElementById(id).addEventListener("click", () => {
+  speakText("Merci de votre franchise ! Cet espace est réservé aux adultes : à dans quelques années.");
+}));
+
+/* Affiche ajoutée par le client : gardée jusqu'au client suivant, jamais enregistrée sur la tablette */
+btnAddPoster.addEventListener("click", () => inputAddPoster.click());
+inputAddPoster.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  const visiteEnCours = visite;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      if (visite !== visiteEnCours) return;
+      const canvas = document.createElement("canvas");
+      const maxDim = 900;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+      const newPoster = { title: "Votre affiche", src: compressedDataUrl };
+      postersList.unshift(newPoster);
+      renderPosters();
+      selectPoster(newPoster);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  inputAddPoster.value = "";
+});
+
+/* ================= GESTION CAMÉRA & VALIDATION SELFIE ================= */
+let essaiCamera = 0;
+
+async function startCamera() {
+  capturedSelfieBase64 = null;
+  selfiePreviewImg.classList.add("hidden");
+  selfiePreviewImg.removeAttribute("src");
+  cameraFallback.classList.add("hidden");
+  btnCapturePhoto.disabled = true;
+
+  /* Sans accord, la caméra reste éteinte et l'import fermé */
+  cameraAttente.classList.toggle("hidden", accord.checked);
+  webcamVideo.classList.toggle("hidden", !accord.checked);
+  btnImportPhoto.disabled = !accord.checked;
+
+  captureControls.classList.remove("hidden");
+  validateControls.classList.add("hidden");
+  stopCamera();
+  if (!accord.checked) return;
+
+  const essai = ++essaiCamera;
+  try {
+    const flux = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } },
+      audio: false
+    });
+    if (essai !== essaiCamera) { /* écran quitté ou accord retiré pendant l'allumage */
+      flux.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    mediaStream = flux;
+    webcamVideo.srcObject = mediaStream; /* le bouton s'active à la première image : « loadeddata » */
+  } catch (err) {
+    if (essai !== essaiCamera) return;
+    console.warn("Caméra indisponible :", err);
+    webcamVideo.classList.add("hidden");
+    showCameraProblem(err);
+    btnCapturePhoto.disabled = true;
+  }
+}
+
+/* Explique pourquoi la caméra ne démarre pas et propose l'action qui débloque la situation */
+function showCameraProblem(err) {
+  const refused = err.name === "NotAllowedError";
+  /* Dans un cadre intégré (aperçu Netlify, par exemple), le navigateur peut interdire la caméra */
+  const embedded = refused && window.self !== window.top;
+  let message = "Caméra indisponible. Réessayez ou importez une photo.";
+  if (embedded) message = "La caméra est bloquée dans cet aperçu intégré.";
+  else if (refused) message = "Accès refusé. Autorisez la caméra pour ce site dans votre navigateur, puis réessayez.";
+  else if (err.name === "NotFoundError") message = "Aucune caméra détectée. Branchez-en une ou importez une photo.";
+  else if (err.name === "NotReadableError") message = "La caméra est déjà utilisée par une autre application. Fermez-la, puis réessayez.";
+
+  cameraMessage.textContent = message;
+  cameraOpenTab.href = window.location.href;
+  cameraOpenTab.classList.toggle("hidden", !embedded);
+  cameraRetry.classList.toggle("hidden", embedded);
+  cameraFallback.classList.remove("hidden");
+}
+
+webcamVideo.addEventListener("loadeddata", () => {
+  if (mediaStream) btnCapturePhoto.disabled = false;
+});
+cameraRetry.addEventListener("click", startCamera);
+accord.addEventListener("change", startCamera);
+
+function stopCamera() {
+  essaiCamera++;
+  webcamVideo.srcObject = null;
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+    mediaStream = null;
+  }
+}
+
+function openSelfieStep() {
+  stepPosters.classList.add("hidden");
+  stepResult.classList.add("hidden");
+  stepSelfie.classList.remove("hidden");
+  accord.checked = false; /* redemandé pour chaque photo */
+  startCamera();
+}
+
+function showSelfiePreview(base64DataUrl) {
+  capturedSelfieBase64 = base64DataUrl;
+  stopCamera();
+  webcamVideo.classList.add("hidden");
+  cameraFallback.classList.add("hidden");
+
+  selfiePreviewImg.src = base64DataUrl;
+  selfiePreviewImg.classList.remove("hidden");
+
+  captureControls.classList.add("hidden");
+  validateControls.classList.remove("hidden");
+
+  /* Clin d'œil complice dès la capture ou l'import du selfie */
+  showExpression("clindoeil", 1500, true);
+}
+
+btnCapturePhoto.addEventListener("click", () => {
+  if (!webcamVideo.videoWidth) return;
+  const w = webcamVideo.videoWidth;
+  const h = webcamVideo.videoHeight;
+  captureCanvas.width = w;
+  captureCanvas.height = h;
+  const ctx = captureCanvas.getContext("2d");
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(webcamVideo, 0, 0, w, h);
+  const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.9);
+  showSelfiePreview(dataUrl);
+});
+
+btnImportPhoto.addEventListener("click", () => inputSelfieFile.click());
+inputSelfieFile.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const visiteEnCours = visite;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      if (visite !== visiteEnCours || !accord.checked) return;
+      const maxDim = 900;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      captureCanvas.width = w;
+      captureCanvas.height = h;
+      captureCanvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      showSelfiePreview(captureCanvas.toDataURL("image/jpeg", 0.9));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  inputSelfieFile.value = "";
+});
+
+btnRetakePhoto.addEventListener("click", () => {
+  startCamera();
+});
+
+btnBackPosters.addEventListener("click", () => {
+  stopCamera();
+  oublierSelfie();
+  stepSelfie.classList.add("hidden");
+  stepPosters.classList.remove("hidden");
+});
+
+/* ================= ANNEAU MAGIQUE LUMINEUX & GÉNÉRATION ================= */
+function startMagicProgress() {
+  magicLoader.classList.remove("hidden");
+  validateControls.classList.add("hidden");
+
+  const circumference = 326.7;
+  let percent = 0;
+  const steps = [
+    { limit: 25, label: "Analyse des traits du visage..." },
+    { limit: 55, label: "Fusion magique sur l'affiche..." },
+    { limit: 85, label: "Retouche lumière et couleurs..." },
+    { limit: 96, label: "Finalisation du chef-d'œuvre..." }
+  ];
+
+  function updateUI(p) {
+    magicPercent.textContent = `${Math.round(p)}%`;
+    const offset = circumference - (p / 100) * circumference;
+    magicProgressCircle.style.strokeDashoffset = offset;
+    const currentStep = steps.find((s) => p <= s.limit) || steps[steps.length - 1];
+    magicStepText.textContent = currentStep.label;
+  }
+
+  updateUI(0);
+  progressTimer = setInterval(() => {
+    if (percent < 95) {
+      percent += Math.max(0.05, (96 - percent) * 0.02);
+      updateUI(percent);
+    }
+  }, 220);
+}
+
+function stopMagicProgress(success = true) {
+  if (progressTimer) {
+    clearInterval(progressTimer);
+    progressTimer = null;
+  }
+  if (success) {
+    magicPercent.textContent = "100%";
+    magicProgressCircle.style.strokeDashoffset = 0;
+    magicStepText.textContent = "Et voilà le résultat !";
+  }
+  setTimeout(() => {
+    magicLoader.classList.add("hidden");
+  }, 350);
+}
+
+/* Vient aux nouvelles jusqu'à l'affiche. 20 s d'ordinaire, davantage quand le service se réveille. */
+const ATTENTE_MAX_MS = 180000;
+
+async function attendreAffiche(numero, personnage, signal) {
+  const adresse = `/api/affiche?${new URLSearchParams({ numero, personnage })}`;
+  const fin = Date.now() + ATTENTE_MAX_MS;
+  while (Date.now() < fin) {
+    await new Promise((suite) => setTimeout(suite, 2000));
+    signal.throwIfAborted();
+    const data = await fetch(adresse, { signal }).then((res) => res.json()).catch((err) => {
+      if (signal.aborted) throw err;
+      return {}; /* coupure passagère : on redemande */
+    });
+    if (data.etat === "prete") return data;
+    if (data.etat === "echec") throw new Error("Le service n'a pas pu créer l'affiche.");
+  }
+  throw new Error("Le service met trop de temps à répondre.");
+}
+
+btnGenerateSwap.addEventListener("click", async () => {
+  if (!capturedSelfieBase64 || !selectedPoster) return;
+  if (!accord.checked) {
+    speakText("Il me faut votre accord avant de lancer la magie : cochez la case dorée.");
+    return;
+  }
+  const visiteEnCours = visite;
+  const personnage = cachets.querySelector(":checked").value;
+  generation = new AbortController();
+
+  startMagicProgress();
+  ecrireBulle("Abracadabra ! Je vous propulse en haut de l'affiche, patientez quelques secondes...");
+  /* Expression « Réflexion » pendant toute la durée de génération */
+  pendingWink = false;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  haltMouth();
+  clearExpression();
+  djinnImg.src = currentExpressionSprite("reflexion");
+  setThinking(true); /* aura pulsée + perles de pensée pendant la génération /api/faceswap */
+
+  try {
+    const res = await fetch("/api/faceswap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: generation.signal,
+      body: JSON.stringify({
+        selfieBase64: capturedSelfieBase64,
+        targetUrl: selectedPoster.src,
+        personnage,
+        majeur,
+        consentement: accord.checked
+      })
+    });
+
+    const demande = await res.json();
+    if (!res.ok || !demande.numero) throw new Error(demande.error || "Demande refusée.");
+    const data = await attendreAffiche(demande.numero, personnage, generation.signal);
+    if (visite !== visiteEnCours) return;
+    stopMagicProgress(true);
+    setThinking(false); /* l'affiche générée est arrivée : fin de l'effet réflexion */
+    setTimeout(() => {
+      if (visite !== visiteEnCours) return;
+      oublierSelfie(); /* l'original n'a plus d'utilité */
+      stepSelfie.classList.add("hidden");
+      stepResult.classList.remove("hidden");
+
+      resultImg.src = data.imageBase64;
+      lightboxImg.src = data.imageBase64;
+
+      if (data.lien) QR.dessiner(qrPhoto, location.origin + data.lien, { centre: personnage });
+      qrBox.classList.toggle("hidden", !data.lien);
+
+      /* Expression « Émerveillé » 3 s avec rebond dynamique à l'apparition du résultat */
+      clearExpression();
+      showExpression("emerveille", 3000, true);
+      /* Bulle sans animation de bouche, pour ne pas écraser l'expression pendant 3 s */
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      ecrireBulle(data.lien
+        ? "Tadaaam ! Quelle star ! Scannez le QR code pour emporter votre affiche."
+        : "Tadaaam ! Quelle star ! Touchez votre affiche pour l'admirer en grand.");
+    }, 380);
+  } catch (err) {
+    if (visite !== visiteEnCours) return;
+    stopMagicProgress(false);
+    validateControls.classList.remove("hidden");
+    setThinking(false); /* erreur : on retire l'effet réflexion */
+    clearExpression();
+    speakText("Oups, mon sortilège a rencontré un petit nuage. Réessayez de valider votre photo !");
+    console.error(err);
+  } finally {
+    if (visite === visiteEnCours) generation = null;
+  }
+});
+
+function oublierSelfie() {
+  capturedSelfieBase64 = null;
+  selfiePreviewImg.removeAttribute("src");
+  captureCanvas.width = captureCanvas.height = 1;
+}
+
+function oublierResultat() {
+  resultImg.removeAttribute("src");
+  lightboxImg.removeAttribute("src");
+  QR.effacer(qrPhoto);
+  qrBox.classList.add("hidden");
+}
+
+btnAnotherPoster.addEventListener("click", () => {
+  oublierResultat();
+  stepResult.classList.add("hidden");
+  stepPosters.classList.remove("hidden");
+});
+
+/* ================= VISIONNEUSE PLEIN ÉCRAN (LIGHTBOX) ================= */
+resultPosterTrigger.addEventListener("click", () => {
+  if (resultImg.src) {
+    lightboxImg.src = resultImg.src;
+    lightbox.showModal();
+  }
+});
+
+btnCloseLightbox.addEventListener("click", () => {
+  lightbox.close();
+});
+
+lightbox.addEventListener("click", (e) => {
+  if (e.target === lightbox) {
+    lightbox.close();
+  }
+});
+
+/* ================= TCHAT & CHANGEMENT DE PERSONA ================= */
+const personaConfig = {
+  animateur: {
+    role: "L'Animateur Farceur",
+    welcome: "Bonsoir et bienvenue ! Je suis **Djinn Fizz**, le génie de vos envies. Que puis-je pour vous ?"
+  },
+  jeux: {
+    role: "L'Animateur Farceur",
+    welcome: "Ah, on vient jouer ! Je distribue les cartes, vous fournissez les étincelles."
+  },
+  professeur: {
+    role: "Le Professeur",
+    welcome: "Bienvenue dans mon salon feutré. Dites-moi ce qui vous ferait plaisir, en solo ou à deux, je vous guide avec tact."
+  },
+  voyant: {
+    role: "L'Astrologue",
+    welcome: "Les astres s'alignent ce soir ! Touchez votre signe astrologique ou confiez-le-moi pour découvrir vos prédictions..."
+  }
+};
+
+/* Coupe net la voix, la bouche et l'expression en cours */
+function faireTaire() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  pendingWink = false;
+  stopMouthAnimation();
+  clearExpression();
+  setThinking(false);
+}
+
+function afficherPersona(mode) {
+  currentPersona = mode;
+  modeBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+  Object.keys(panels).forEach((key) => panels[key].classList.toggle("active", key === mode));
+  personaRole.textContent = personaConfig[mode].role;
+  djinnImg.src = personaSprites[mode].closed;
+  /* Les jeux n'utilisent pas l'IA : leur barre remplace celle du tchat */
+  chatForm.classList.toggle("hidden", mode === "jeux");
+  document.getElementById("barre-jeux").classList.toggle("hidden", mode !== "jeux");
+  if (mode === "jeux") Jeux.arriver();
+  else Jeux.quitter();
+}
+
+modeBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.mode;
+    if (mode === currentPersona || generation) return; /* une affiche est en cours de création */
+
+    const quitteLaPose = !stepSelfie.classList.contains("hidden");
+    faireTaire();
+    afficherPersona(mode);
+    chatHistory = [];
+    demandeTchat++;
+    if (quitteLaPose) {
+      stopCamera();
+      oublierSelfie();
+      stepSelfie.classList.add("hidden");
+      stepPosters.classList.remove("hidden");
+    }
+    triggerAvatarBounce(); /* rebond au changement de persona */
+    speakText(personaConfig[mode].welcome);
+  });
+});
+
+let demandeTchat = 0; /* seule la dernière question posée reçoit sa réponse à l'écran */
+
+async function sendChatMessage(text) {
+  if (!text.trim() || generation) return;
+  const demande = ++demandeTchat;
+  ecrireBulle("Djinn Fizz consulte sa lampe…");
+  const thinkingStart = Date.now(); /* pour garantir une réflexion bien visible */
+  pendingWink = false;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  /* Expression « Réflexion » pendant toute l'attente de la réponse */
+  haltMouth();
+  clearExpression();
+  djinnImg.src = currentExpressionSprite("reflexion");
+  setThinking(true); /* aura pulsée + perles de pensée pendant l'attente /api/chat */
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        persona: currentPersona,
+        message: text,
+        history: chatHistory,
+        voice: voiceEnabled
+      })
+    });
+
+    const data = await res.json();
+    if (demande !== demandeTchat) return;
+    if (!res.ok) throw new Error(data.error);
+    const reply = data.reply || "Abracadabra ! Répétez votre souhait ?";
+    chatHistory.push({ role: "user", content: text });
+    chatHistory.push({ role: "assistant", content: reply });
+
+    pendingWink = true; /* clin d'œil à la fin de la réplique */
+    /* Garantit au minimum 1,5 s d'expression « Réflexion » avant la réplique,
+       même si la réponse arrive très vite (évite le clignotement) */
+    const minThinkMs = 1500;
+    const elapsed = Date.now() - thinkingStart;
+    const waitMs = Math.max(0, minThinkMs - elapsed);
+    setTimeout(() => {
+      if (demande === demandeTchat) speakText(reply, data.audioBase64 || null);
+    }, waitMs);
+  } catch (err) {
+    if (demande !== demandeTchat) return;
+    const elapsedErr = Date.now() - thinkingStart;
+    const waitErrMs = Math.max(0, 1500 - elapsedErr);
+    setTimeout(() => {
+      if (demande !== demandeTchat) return;
+      clearExpression();
+      pendingWink = true;
+      speakText("Un léger nuage de fumée brouille la connexion. Réessayez dans un instant !");
+    }, waitErrMs);
+  } finally {
+    /* La réponse (ou l'erreur) est arrivée : on retire l'effet réflexion */
+    if (demande === demandeTchat) setThinking(false);
+  }
+}
+
+chatForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+  chatInput.value = "";
+  sendChatMessage(msg);
+});
+
+document.querySelectorAll(".chip-btn").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const prompt = chip.dataset.prompt;
+    if (prompt) sendChatMessage(prompt);
+  });
+});
+
+/* ================= ÉTAT « À L'ÉCOUTE » (FOCUS / CLIC SUR LE CHAMP TCHAT) ================= */
+chatInput.addEventListener("focus", () => setAvatarState("state-listening"));
+chatInput.addEventListener("click", () => setAvatarState("state-listening"));
+chatInput.addEventListener("blur", () => {
+  if (!avatarWrapper.classList.contains("state-bounce")) {
+    setAvatarState("state-idle");
+  }
+});
+
+/* ================= CLIENT SUIVANT : PLUS AUCUNE TRACE ================= */
+function clientSuivant() {
+  visite++;
+  demandeTchat++;
+  generation?.abort();
+  generation = null;
+  clearInterval(progressTimer);
+  progressTimer = null;
+  magicLoader.classList.add("hidden");
+
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  stopCamera();
+  faireTaire();
+  oublierSelfie();
+  oublierResultat();
+  setAvatarState("state-idle");
+
+  chatHistory = [];
+  chatInput.value = "";
+  chatInput.blur();
+  selectedPoster = null;
+  postersList = [...boutiquePosters];
+  accord.checked = false;
+  cachets.querySelector('[value="animateur"]').checked = true;
+
+  stepSelfie.classList.add("hidden");
+  stepResult.classList.add("hidden");
+  Jeux.reinitialiser();
+  ouvrirPortes(false);
+  afficherPersona("animateur");
+  speakText(personaConfig.animateur.welcome);
+  touche = false;
+}
+btnNextClient.addEventListener("click", clientSuivant);
+
+/* ================= INACTIVITÉ : L'ÉCRAN S'EFFACE TOUT SEUL ================= */
+const INACTIVITE_MS = 180000; /* laisse le temps de scanner un QR code ; même délai que Personal Shopper */
+const INACTIVITE_JEU_PAYE_MS = 420000; /* une partie réglée ne disparaît pas pendant une longue confidence, ni un QR code pendant le paiement */
+const DELAI_EFFACEMENT_S = 30;
+const idleDialog = document.getElementById("idle-dialog");
+const idleCount = document.getElementById("idle-count");
+let touche = false; /* quelqu'un s'est servi de la borne depuis le dernier effacement */
+let minuterieInactivite = null;
+let compteARebours = null;
+
+function surveillerInactivite() {
+  clearTimeout(minuterieInactivite);
+  minuterieInactivite = setTimeout(() => {
+    if (!touche) return;
+    if (generation || (currentAudio && !currentAudio.paused)) {
+      surveillerInactivite();
+      return;
+    }
+    let reste = DELAI_EFFACEMENT_S;
+    idleCount.textContent = reste;
+    idleDialog.showModal();
+    clearInterval(compteARebours);
+    compteARebours = setInterval(() => {
+      idleCount.textContent = --reste;
+      if (reste <= 0) clientSuivant();
+    }, 1000);
+  }, Jeux.deverrouille || Jeux.enReglement ? INACTIVITE_JEU_PAYE_MS : INACTIVITE_MS);
+}
+idleDialog.addEventListener("close", () => {
+  clearInterval(compteARebours);
+  surveillerInactivite();
+});
+document.getElementById("idle-stay").addEventListener("click", () => idleDialog.close());
+["pointerdown", "keydown", "input"].forEach((type) => document.addEventListener(type, () => {
+  touche = true;
+  if (!idleDialog.open) surveillerInactivite();
+}, { passive: true }));
+
+/* ================= SIGNATURE A²i ================= */
+/* Sur la borne, le lien ouvre une fenêtre avec le QR code : le client ne quitte jamais l'application */
+const a2iDialog = document.getElementById("a2i-dialog");
+document.querySelector("[data-a2i]").addEventListener("click", (e) => {
+  if (window.innerWidth <= 600) return; /* téléphone : la page s'ouvre directement */
+  e.preventDefault();
+  QR.dessiner(document.getElementById("a2i-qr"), QR.ADRESSE_A2I, { centre: "a2i" });
+  a2iDialog.showModal();
+});
+document.getElementById("a2i-fermer").addEventListener("click", () => a2iDialog.close());
+
+/* ================= INITIALISATION ================= */
+QR.signer(document.getElementById("a2i-qr-mini"));
+loadPosters();

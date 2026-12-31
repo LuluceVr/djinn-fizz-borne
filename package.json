@@ -1,0 +1,9 @@
+{
+  "name": "djinn-fizz-borne",
+  "private": true,
+  "description": "Borne tactile Djinn Fizz",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0714" />
+  <title>Djinn Fizz — Borne interactive</title>
+  <link rel="icon" href="images/a2i.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/lora.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="borne.css" />
+  <link rel="stylesheet" href="jeux.css" />
+</head>
+<body>
+  <!-- Dégradés et icônes communs, 48 × 48, appelés par <use> -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="trait-or" gradientUnits="userSpaceOnUse" x1="6" y1="4" x2="42" y2="44"><stop offset="0" stop-color="#ffe9a8" /><stop offset="1" stop-color="#e0a82e" /></linearGradient>
+      <linearGradient id="fond-rose" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9db0" /><stop offset="1" stop-color="#c93f6b" /></linearGradient>
+    </defs>
+    <symbol id="ico-voix-oui" viewBox="0 0 48 48"><path class="rose" d="M5 21a3 3 0 0 1 3-3h5.500l9.700-7.900A1.700 1.700 0 0 1 26 11.400v25.200a1.700 1.700 0 0 1-2.800 1.300L13.500 30H8a3 3 0 0 1-3-3Z"/><path d="M32 18.500a7.800 7.800 0 0 1 0 11M37.500 12.500a16.300 16.300 0 0 1 0 23"/></symbol>
+    <symbol id="ico-voix-non" viewBox="0 0 48 48"><path class="voile" d="M5 21a3 3 0 0 1 3-3h5.500l9.700-7.900A1.700 1.700 0 0 1 26 11.400v25.200a1.700 1.700 0 0 1-2.800 1.300L13.500 30H8a3 3 0 0 1-3-3Z"/><path stroke="#ff8fa8" d="m33 18.800 10.400 10.400M43.400 18.800 33 29.200"/></symbol>
+    <symbol id="ico-client" viewBox="0 0 48 48"><circle class="rose" cx="17.500" cy="14" r="7.500"/><path class="voile" d="M4 41c0-8.300 5.600-13.500 13.500-13.500S31 32.700 31 41Z"/><path d="M32 20h12M38.500 14l6 6-6 6"/></symbol>
+    <symbol id="ico-retour" viewBox="0 0 48 48"><path d="M41 24H8M20 11.500 7.500 24 20 36.500"/></symbol>
+    <symbol id="ico-suite" viewBox="0 0 48 48"><path d="M7 24h33M28 11.500 40.500 24 28 36.500"/></symbol>
+    <symbol id="ico-plus" viewBox="0 0 48 48"><path d="M24 9v30M9 24h30"/></symbol>
+    <symbol id="ico-croix" viewBox="0 0 48 48"><path d="m12.500 12.500 23 23M35.500 12.500l-23 23"/></symbol>
+    <symbol id="ico-loupe" viewBox="0 0 48 48"><circle cx="21" cy="21" r="13"/><path d="m31 31 11 11"/></symbol>
+    <symbol id="ico-envoyer" viewBox="0 0 48 48"><path d="M24 40V9M11.500 21 24 8.500 36.500 21"/></symbol>
+    <symbol id="ico-recommencer" viewBox="0 0 48 48"><path d="M9 25a15.500 15.500 0 1 0 5-12.500L8.500 17.500M8.500 7.500v10h10"/></symbol>
+    <symbol id="ico-affiche" viewBox="0 0 48 48"><path class="voile" d="M6 20h36v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z"/><path class="rose" d="M5.500 13 39.500 5l2 7.500-34 8Z"/><path d="m14 11 4 7M23.500 8.800l4 7M33 6.500l4 7M20 26v10l8.500-5Z"/></symbol>
+    <symbol id="ico-conseil" viewBox="0 0 48 48"><circle class="voile" cx="13.500" cy="27" r="9"/><circle class="voile" cx="34.500" cy="27" r="9"/><path d="M22.500 25.500a2.500 2.500 0 0 1 3 0M4.500 25 9 12.500M43.500 25 39 12.500"/><path class="rose" d="M24 11c-4.500-3-4-7-1.500-7 .9 0 1.500.7 1.500 1.500C24 4.700 24.600 4 25.500 4c2.500 0 3 4-1.500 7Z"/></symbol>
+    <symbol id="ico-horoscope" viewBox="0 0 48 48"><circle class="voile" cx="24" cy="20" r="15"/><path class="rose" d="M24 11c1 5.500 3 7.500 8.500 8.500-5.500 1-7.500 3-8.500 8.500-1-5.500-3-7.500-8.500-8.500 5.500-1 7.500-3 8.500-8.500Z"/><path d="M12 36h24l4 7H8Z"/></symbol>
+    <symbol id="ico-photo" viewBox="0 0 48 48"><path class="voile" d="M5 16a3 3 0 0 1 3-3h7l3.500-5h11l3.500 5h7a3 3 0 0 1 3 3v21a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z"/><circle class="rose" cx="24" cy="25.500" r="8"/></symbol>
+    <symbol id="ico-importer" viewBox="0 0 48 48"><path class="voile" d="M6 11a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v26a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z"/><circle class="rose" cx="16" cy="18" r="4"/><path d="m7 36 11-10 7 6 8-9 9 9"/></symbol>
+    <symbol id="ico-jeux" viewBox="0 0 48 48"><path class="voile" d="M9.800 13.500 24 8.800a2.500 2.500 0 0 1 3.200 1.600l7.600 23a2.500 2.500 0 0 1-1.600 3.200L19 41.300a2.500 2.500 0 0 1-3.200-1.600L8.200 16.700a2.500 2.500 0 0 1 1.600-3.200Z"/><path d="m31 9 9.500 2.200a2.500 2.500 0 0 1 1.900 3L37 37"/><path class="rose" d="M21 30.500c-5.500-1.800-7.300-4.300-6.600-6.600.6-2 3-2.300 4.300-.7.200-2 2.300-3.200 4-2 2 1.400 1.800 4.600-1.700 9.300Z"/></symbol>
+    <symbol id="ico-tendre" viewBox="0 0 48 48"><g class="rose"><circle cx="24" cy="12.500" r="7.500"/><circle cx="35" cy="20.500" r="7.500"/><circle cx="30.800" cy="33.400" r="7.500"/><circle cx="17.200" cy="33.400" r="7.500"/><circle cx="13" cy="20.500" r="7.500"/></g><circle cx="24" cy="24" r="5" fill="#ffe082"/></symbol>
+    <symbol id="ico-complice" viewBox="0 0 48 48"><path class="rose" d="M25 4c1 8 12 13 12 25a13 13 0 0 1-26 0c0-6 3.500-9.500 5.500-13 1 3.500 2.500 5 4.500 6C20 15 21 9 25 4Z"/><path d="M24 42c-4 0-6.500-2.800-6.500-6.500S21 30 24 26c3 4 6.500 5.800 6.500 9.500S28 42 24 42Z" fill="#ffe082"/></symbol>
+    <symbol id="ico-audacieux" viewBox="0 0 48 48"><path class="rose" d="M28 4 10 27h12l-3 17 19-25H26Z"/></symbol>
+    <symbol id="ico-toucher" viewBox="0 0 48 48"><path class="rose" d="M17 27V9.500a3.300 3.300 0 0 1 6.600 0V21l12.600 2.600a5 5 0 0 1 4 5.300L39 38a7 7 0 0 1-7 6h-7.500a8 8 0 0 1-6.300-3.100L9 29.500c-2.200-3 1.300-6 4-3.500Z"/><path d="M10.500 12a10 10 0 0 1 19.500-3"/></symbol>
+    <symbol id="ico-ouie" viewBox="0 0 48 48"><path class="rose" d="M11 19a13 13 0 0 1 26 0c0 8-7.500 9.500-8.500 16-.8 5-3.500 8-7.500 8-4.500 0-7-3-7-7"/><path d="M17.500 20a6.500 6.500 0 0 1 13 0c0 4-5 4.500-5 8.500 0 2.500-3.500 3-4.500.5"/></symbol>
+    <symbol id="ico-vue" viewBox="0 0 48 48"><path class="voile" d="M3 25c5-8.500 12.500-13 21-13s16 4.500 21 13c-5 8.500-12.500 13-21 13S8 33.500 3 25Z"/><circle class="rose" cx="24" cy="25" r="8.500"/><circle cx="24" cy="25" r="2.500" fill="#0b0714"/><path d="M12 10 9.500 5.500M24 7V2.500M36 10l2.500-4.500"/></symbol>
+    <symbol id="ico-odorat" viewBox="0 0 48 48"><path class="voile" d="M11 24a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5Z"/><path d="M20 19v-6h8v6M18 13h12M24 13V8"/><path class="rose" d="M24 38c-5.500-3.500-7.500-6-6.500-8.700.9-2.300 4.300-2.500 6.500.5 2.200-3 5.600-2.800 6.500-.5 1 2.700-1 5.200-6.500 8.700Z"/><path d="M34 8.500h1M38.500 5h1M38.500 11.500h1M43 8.500h1"/></symbol>
+    <symbol id="ico-gout" viewBox="0 0 48 48"><path class="rose" d="M24 14c9-5 18 0 16 9.500C38 33 31 41 24 44.500 17 41 10 33 8 23.500 6 14 15 9 24 14Z"/><path class="voile" d="M24 14c-5.500 0-8.500-2.500-9.500-6 4 0 7 .5 9.500 3.500C26.500 8.500 29.500 8 33.500 8c-1 3.500-4 6-9.500 6Z"/><path d="M24 11V4M17 22v1.500M31 22v1.500M24 26v1.500M19.500 32v1.500M28.500 32v1.500"/></symbol>
+    <symbol id="ico-duel" viewBox="0 0 48 48"><path class="voile" d="M22 7A17 17 0 1 0 22 41 21 21 0 0 1 22 7Z"/><circle class="rose" cx="34" cy="24" r="6"/><path d="M34 12v-2M34 38v-2M44 24h1.500M41.200 16.800l1.400-1.400M41.200 31.200l1.400 1.400M25.500 24H24M26.800 16.800l-1-1M26.800 31.200l-1 1"/></symbol>
+    <symbol id="ico-roue" viewBox="0 0 48 48"><circle class="voile" cx="24" cy="26" r="18"/><path d="M24 8v36M8.400 17l31.200 18M8.400 35l31.200-18"/><circle class="rose" cx="24" cy="26" r="5"/><path class="rose" d="M20 2.500h8L24 11Z"/></symbol>
+    <symbol id="ico-soiree" viewBox="0 0 48 48"><circle class="voile" cx="11" cy="18" r="5.500"/><circle class="voile" cx="37" cy="18" r="5.500"/><path class="voile" d="M2 40c0-8 3.500-12.500 9-12.500S20 32 20 40ZM28 40c0-8 3.500-12.500 9-12.500S46 32 46 40Z"/><circle class="rose" cx="24" cy="13" r="7"/><path class="rose" d="M12 43c0-10.500 4.500-17 12-17s12 6.500 12 17Z"/></symbol>
+    <symbol id="ico-mobile" viewBox="0 0 48 48"><rect class="voile" x="12" y="3" width="24" height="42" rx="4"/><path d="M21 39h6"/><path class="rose" d="M24 31c-6.500-4-8.800-7-7.700-10.200 1.100-2.800 5.100-3 7.700.6 2.600-3.600 6.600-3.400 7.700-.6C32.800 24 30.500 27 24 31Z"/></symbol>
+    <symbol id="ico-carte" viewBox="0 0 48 48"><rect class="voile" x="4" y="10" width="40" height="28" rx="4"/><path d="M4 18h40M10 31h9"/><rect class="rose" x="31" y="26" width="8" height="6" rx="1.500"/></symbol>
+    <symbol id="ico-musique" viewBox="0 0 48 48"><path d="M17 37V10l23-5v27"/><circle class="rose" cx="11.500" cy="37" r="5.500"/><circle class="rose" cx="34.500" cy="32" r="5.500"/></symbol>
+    <symbol id="ico-etoile" viewBox="0 0 48 48"><path d="m24 4 6 13 14 1.700-10.400 9.600L36.400 42 24 35l-12.400 7 2.800-13.700L4 18.700 18 17Z"/></symbol>
+    <symbol id="ico-efface" viewBox="0 0 48 48"><path class="voile" d="M16 10h26v28H16L4 24Z"/><path d="m23 18 12 12M35 18 23 30"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <!-- COLONNE GAUCHE (BANDEAU SUR TÉLÉPHONE) : DJINN FIZZ -->
+    <aside class="djinn-pane">
+      <h1 class="enseigne"><strong>Djinn Fizz</strong><span id="persona-role">L'Animateur Farceur</span></h1>
+      <div class="avatar-wrapper state-idle" id="avatar-wrapper">
+        <img id="djinn-img" src="images/djinn-1-ferme.webp" alt="Djinn Fizz" width="760" height="760" />
+        <div class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+      <div class="speech-bubble">
+        <div id="speech-bubble" aria-live="polite">Bonsoir et bienvenue ! Je suis <strong>Djinn Fizz</strong>, le génie de vos envies. Que puis-je pour vous ?</div>
+      </div>
+      <a class="signature" href="/a2i.html" data-a2i>
+        <span><small>Designed &amp; powered by</small><img src="images/a2i-lettres.svg" alt="A²i" width="50" height="45" /></span>
+        <canvas id="a2i-qr-mini" aria-hidden="true"></canvas>
+      </a>
+    </aside>
+
+    <main class="work-pane">
+      <header class="barre">
+        <div class="sections" role="tablist" aria-label="Espaces">
+          <button type="button" class="tab" role="tab" data-mode="animateur" aria-controls="panel-animateur" aria-selected="true"><svg aria-hidden="true"><use href="#ico-affiche"/></svg><span>L'Affiche Culte</span></button>
+          <button type="button" class="tab" role="tab" data-mode="jeux" aria-controls="panel-jeux" aria-selected="false"><svg aria-hidden="true"><use href="#ico-jeux"/></svg><span>Jeux Coquins</span></button>
+          <button type="button" class="tab" role="tab" data-mode="professeur" aria-controls="panel-professeur" aria-selected="false"><svg aria-hidden="true"><use href="#ico-conseil"/></svg><span>Conseil Expert</span></button>
+          <button type="button" class="tab" role="tab" data-mode="voyant" aria-controls="panel-voyant" aria-selected="false"><svg aria-hidden="true"><use href="#ico-horoscope"/></svg><span>Horoscope</span></button>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="outil" id="btn-voice" role="switch" aria-checked="false" aria-label="Voix du Djinn"><svg aria-hidden="true"><use href="#ico-voix-non"/></svg><span>Voix : non</span></button>
+          <button type="button" class="outil" id="btn-next-client"><svg aria-hidden="true"><use href="#ico-client"/></svg><span>Client suivant</span></button>
+        </div>
+      </header>
+
+      <!-- MODE 1 : STUDIO « L'AFFICHE CULTE » -->
+      <section class="panel active" id="panel-animateur" role="tabpanel" aria-label="L'Affiche Culte">
+        <!-- Porte 18+ : aucune affiche n'est chargée tant qu'elle n'est pas franchie -->
+        <div class="porte" id="porte-18">
+          <div class="porte-medaille" aria-hidden="true">18<sup>+</sup></div>
+          <h2>Le Studio est réservé aux adultes</h2>
+          <p class="muted">Vous y choisirez une affiche glamour, et le Djinn y posera votre visage.</p>
+          <div class="controls-row">
+            <button type="button" class="btn btn-primary" id="btn-majeur">J'ai 18 ans ou plus</button>
+            <button type="button" class="btn" id="btn-mineur">J'ai moins de 18 ans</button>
+          </div>
+        </div>
+
+        <div id="step-posters" class="step-box hidden">
+          <div class="row between">
+            <h2>1. Touchez l'affiche de vos rêves</h2>
+            <button type="button" class="btn-small" id="btn-add-poster"><svg class="ico" aria-hidden="true"><use href="#ico-plus"/></svg>Ajouter une affiche</button>
+            <input type="file" id="input-add-poster" accept="image/*" class="hidden" />
+          </div>
+          <div class="posters-grid" id="posters-grid"></div>
+        </div>
+
+        <div id="step-selfie" class="step-box hidden">
+          <h2>2. Prenez la pose</h2>
+          <div class="selfie-layout">
+            <div class="camera-stage">
+              <video id="webcam-video" class="hidden" autoplay playsinline muted></video>
+              <img id="selfie-preview-img" class="hidden" alt="Aperçu de votre photo" />
+              <div id="camera-attente" class="camera-fallback"><svg aria-hidden="true"><use href="#ico-photo"/></svg><p>Donnez votre accord pour allumer la caméra.</p></div>
+              <div id="camera-fallback" class="camera-fallback hidden">
+                <p id="camera-message"></p>
+                <a id="camera-open-tab" class="btn btn-primary hidden" target="_blank" rel="noopener">Ouvrir dans un nouvel onglet</a>
+                <button type="button" id="camera-retry" class="btn btn-primary hidden">Réessayer</button>
+              </div>
+              <canvas id="capture-canvas" class="hidden"></canvas>
+              <div id="magic-loader" class="magic-overlay hidden">
+                <div class="halo-wrapper">
+                  <div class="halo-ring"></div>
+                  <svg class="progress-svg" viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="progress-bg" cx="60" cy="60" r="52"></circle>
+                    <circle class="progress-bar" id="magic-progress-circle" cx="60" cy="60" r="52"></circle>
+                  </svg>
+                  <span class="magic-percent" id="magic-percent">0%</span>
+                </div>
+                <p class="magic-step-text" id="magic-step-text" role="status"></p>
+              </div>
+            </div>
+            <div class="selfie-reglages">
+              <label class="accord"><input type="checkbox" id="accord" /><span>C'est <strong>mon visage</strong>, j'ai 18 ans ou plus, et j'accepte qu'il soit envoyé à un service d'intelligence artificielle pour créer mon affiche.</span></label>
+              <p class="accord-detail">N'utilisez jamais la photo d'une autre personne. L'affiche créée s'efface au bout d'une heure.</p>
+              <fieldset class="cachets" id="cachets">
+                <legend>Votre cachet doré</legend>
+                <label><input type="radio" name="cachet" value="animateur" checked /><img src="images/portrait-animateur.jpg" alt="" width="64" height="64" /><span>Animateur</span></label>
+                <label><input type="radio" name="cachet" value="professeur" /><img src="images/portrait-professeur.jpg" alt="" width="64" height="64" /><span>Professeur</span></label>
+                <label><input type="radio" name="cachet" value="voyant" /><img src="images/portrait-voyant.jpg" alt="" width="64" height="64" /><span>Astrologue</span></label>
+              </fieldset>
+            </div>
+          </div>
+          <div class="controls-row" id="capture-controls">
+            <button type="button" class="btn" id="btn-back-posters"><svg class="ico" aria-hidden="true"><use href="#ico-retour"/></svg>Affiches</button>
+            <button type="button" class="btn" id="btn-import-photo" disabled><svg class="ico" aria-hidden="true"><use href="#ico-importer"/></svg>Importer une photo</button>
+            <button type="button" class="btn btn-primary" id="btn-capture-photo" disabled><svg class="ico" aria-hidden="true"><use href="#ico-photo"/></svg>Prendre la photo</button>
+            <input type="file" id="input-selfie-file" accept="image/*" class="hidden" />
+          </div>
+          <div class="controls-row hidden" id="validate-controls">
+            <button type="button" class="btn" id="btn-retake-photo"><svg class="ico" aria-hidden="true"><use href="#ico-recommencer"/></svg>Reprendre</button>
+            <button type="button" class="btn btn-primary" id="btn-generate-swap">Créer mon affiche<svg class="ico" aria-hidden="true"><use href="#ico-suite"/></svg></button>
+          </div>
+        </div>
+
+        <div id="step-result" class="step-box hidden">
+          <div class="result-showcase">
+            <button type="button" class="result-poster-box" id="result-poster-trigger">
+              <img id="result-img" alt="Votre affiche" />
+              <span><svg class="ico" aria-hidden="true"><use href="#ico-loupe"/></svg>Voir en grand</span>
+            </button>
+            <div class="qr-card hidden" id="qr-box">
+              <canvas id="qr-photo" role="img" aria-label="QR code de votre affiche"></canvas>
+              <strong>Scannez pour l'emporter</strong>
+              <small>Lien valable une heure</small>
+            </div>
+          </div>
+          <div class="controls-row"><button type="button" class="btn btn-primary" id="btn-another-poster">Faire une autre affiche</button></div>
+        </div>
+      </section>
+
+      <!-- MODE 2 : JEUX COQUINS (jeux.js) -->
+      <section class="panel" id="panel-jeux" role="tabpanel" aria-label="Jeux Coquins">
+        <div class="porte" id="porte-jeux">
+          <div class="porte-medaille" aria-hidden="true">18<sup>+</sup></div>
+          <h2>Les Jeux Coquins sont réservés aux adultes</h2>
+          <p class="muted">Des défis tendres et complices, à jouer à deux ou en groupe. Chaque carte peut être refusée.</p>
+          <div class="controls-row">
+            <button type="button" class="btn btn-primary" id="btn-majeur-jeux">J'ai 18 ans ou plus</button>
+            <button type="button" class="btn" id="btn-mineur-jeux">J'ai moins de 18 ans</button>
+          </div>
+        </div>
+
+        <div class="jeux hidden" id="jeux">
+          <div class="bandeau hidden" id="bandeau"><svg class="ico" aria-hidden="true"><use href="#ico-etoile"/></svg><span id="bandeau-texte" role="status"></span><button type="button" id="btn-debloquer">Tout débloquer</button></div>
+
+          <div class="ecran" data-ecran="menu">
+            <h2>À quoi jouons-nous ?</h2>
+            <div class="menu-jeux">
+              <button type="button" class="chip-btn" data-jeu="roue"><svg aria-hidden="true"><use href="#ico-roue"/></svg><span>La Roue des Désirs</span><small>À deux, du tendre au complice</small></button>
+              <button type="button" class="chip-btn" data-jeu="duel"><svg aria-hidden="true"><use href="#ico-duel"/></svg><span>Action ou Vérité</span><small>Un duel, un joker chacun</small></button>
+              <button type="button" class="chip-btn" data-jeu="sens"><svg aria-hidden="true"><use href="#ico-toucher"/></svg><span>Le Défi des 5 Sens</span><small>Choisissez le sens à éveiller</small></button>
+              <button type="button" class="chip-btn" data-jeu="soiree"><svg aria-hidden="true"><use href="#ico-soiree"/></svg><span>Soirée à plusieurs</span><small>De 3 à 6, cartes secrètes sur téléphone</small></button>
+            </div>
+            <p class="muted centre" id="promesse"></p>
+          </div>
+
+          <div class="ecran hidden" data-ecran="roue">
+            <div class="paliers" id="paliers"></div>
+            <div class="roue-scene">
+              <button type="button" class="roue-cadre" id="roue-cadre" aria-label="Tourner la roue"><svg id="roue" viewBox="-100 -100 200 200" aria-hidden="true"></svg><i aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-primary" id="btn-tourner">Tourner la roue</button>
+            </div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="duel">
+            <div class="duel-scores" id="duel-scores"></div>
+            <h2 class="centre" id="duel-tour"></h2>
+            <div class="duel-choix">
+              <button type="button" class="chip-btn" data-type="Verite"><svg aria-hidden="true"><use href="#ico-ouie"/></svg><span>Vérité</span><small>Répondez sans détour</small></button>
+              <button type="button" class="chip-btn" data-type="Action"><svg aria-hidden="true"><use href="#ico-complice"/></svg><span>Action</span><small>Le chrono vous attend</small></button>
+            </div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="sens">
+            <h2>Quel sens voulez-vous éveiller ?</h2>
+            <div class="sens-grille">
+              <button type="button" class="chip-btn" data-sens="Toucher"><svg aria-hidden="true"><use href="#ico-toucher"/></svg><span>Toucher</span></button>
+              <button type="button" class="chip-btn" data-sens="Ouie"><svg aria-hidden="true"><use href="#ico-ouie"/></svg><span>Ouïe</span></button>
+              <button type="button" class="chip-btn" data-sens="Vue"><svg aria-hidden="true"><use href="#ico-vue"/></svg><span>Vue</span></button>
+              <button type="button" class="chip-btn" data-sens="Odorat"><svg aria-hidden="true"><use href="#ico-odorat"/></svg><span>Odorat</span></button>
+              <button type="button" class="chip-btn" data-sens="Gout"><svg aria-hidden="true"><use href="#ico-gout"/></svg><span>Goût</span></button>
+            </div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="carte">
+            <div class="carte-scene">
+              <div class="carte-dos eventail" aria-hidden="true"></div>
+              <div class="carte-dos eventail" aria-hidden="true"></div>
+              <div class="carte-dos eventail" aria-hidden="true"></div>
+              <div class="carte" id="carte">
+                <div class="carte-dos" aria-hidden="true"></div>
+                <div class="carte-face">
+                  <p class="carte-entete" id="carte-entete"></p>
+                  <p class="carte-texte" id="carte-texte" aria-live="polite"></p>
+                  <div class="chrono hidden" id="chrono"><button type="button" class="btn" id="btn-chrono"></button><strong id="chrono-reste" class="hidden"></strong><i><b id="chrono-barre"></b></i></div>
+                  <p class="carte-boutique hidden" id="carte-boutique"></p>
+                </div>
+              </div>
+            </div>
+            <div class="controls-row" id="carte-actions"></div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="noms">
+            <h2>Qui joue ce soir ?</h2>
+            <div class="noms" id="noms"></div>
+            <div class="surnoms" id="surnoms"></div>
+            <div class="clavier" id="clavier"></div>
+            <div class="controls-row"><button type="button" class="btn btn-primary" id="btn-distribuer">Distribuer les cartes</button></div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="qr">
+            <div class="soiree-qr">
+              <canvas id="qr-joueur" role="img" aria-label="QR code de votre main secrète"></canvas>
+              <div>
+                <p class="muted" id="qr-rang"></p>
+                <h2 id="qr-nom"></h2>
+                <p class="muted">Scannez pour recevoir vos <strong>5 cartes secrètes</strong>. Elles restent 24 heures sur votre téléphone, même sans réseau.</p>
+                <button type="button" class="btn btn-primary" id="btn-scanne">C'est scanné</button>
+                <button type="button" class="btn" id="btn-passer-joueur">Passer ce joueur</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ecran hidden" data-ecran="bal">
+            <h2 class="centre" id="bal-titre"></h2>
+            <p class="muted centre">Chacun joue à son tour une carte de sa main, puis la défausse. Toute carte peut être refusée.</p>
+            <div class="noms" id="bal-noms"></div>
+            <div class="controls-row"><button type="button" class="btn" id="btn-redistribuer">Redistribuer 5 cartes chacun</button></div>
+          </div>
+
+          <div class="voile hidden" id="voile">
+            <h2>La suite est encore plus croustillante</h2>
+            <ul>
+              <li><svg class="ico" aria-hidden="true"><use href="#ico-jeux"/></svg><span id="voile-borne"></span></li>
+              <li><svg class="ico" aria-hidden="true"><use href="#ico-mobile"/></svg><span id="voile-telephone"></span></li>
+              <li><svg class="ico" aria-hidden="true"><use href="#ico-soiree"/></svg><span>Le mode Soirée, de 3 à 6 personnes, avec des mains secrètes</span></li>
+            </ul>
+            <p class="voile-prix"><strong id="voile-prix"></strong><span id="voile-reglement"></span></p>
+            <div class="controls-row"><button type="button" class="btn" id="btn-voile-retour">Plus tard</button><button type="button" class="btn btn-primary hidden" id="btn-payer"><svg class="ico" aria-hidden="true"><use href="#ico-mobile"/></svg>Payer avec mon téléphone</button><button type="button" class="btn btn-primary hidden" id="btn-comptoir"><svg class="ico" aria-hidden="true"><use href="#ico-carte"/></svg>Payer auprès de l'équipe</button></div>
+            <button type="button" class="discret" id="btn-caisse">Réglé en caisse</button>
+          </div>
+          <div class="eclat" id="eclat" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <!-- MODE 3 : CONSEIL EXPERT -->
+      <section class="panel" id="panel-professeur" role="tabpanel" aria-label="Conseil Expert">
+        <h2>Touchez une envie, ou posez votre question en bas de l'écran</h2>
+        <div class="chips-grid deux">
+            <button type="button" class="chip-btn" data-prompt="Je cherche une idée ludique et complice à tester en couple."><svg viewBox="0 0 48 48" aria-hidden="true"><path class="rose" d="M23.5 16.500C27.5 13 33.5 14 35.5 18.5 38.5 27 33 36 24 40 17.5 42.8 10 43 4.5 40.5 13 38.5 18.5 33 20.3 25.5 21.2 21.8 21.5 18.5 23.5 16.500Z"/><path class="voile" d="M21.5 19C22 13.5 26 10.8 30.3 11.5 34.8 12.2 37.5 15.5 37 20.5 34.5 17.5 32.5 19.5 30.5 18 27.5 16 25 20 21.5 19Z"/><path d="M30.3 11.500C30.3 8 32.5 5.5 36.5 5M30.5 24.500C29.5 29.5 26.5 33 22.5 35.2"/></svg><span>Idée ludique en couple</span><small>Complice et léger</small></button>
+            <button type="button" class="chip-btn" data-prompt="Je voudrais une suggestion douce pour une première découverte en solo."><svg viewBox="0 0 48 48" aria-hidden="true"><path class="rose" d="M43 4C44 9.5 42.8 14.5 40 18.5l-5.5.5 3.5 2.300C35.5 25 32.5 27.600 29 29.5l-5.5-.7 3 2.200C22.5 32.800 18.5 33.5 14.5 33 13.5 28.800 14.300 24.700 16.5 21l3.200 2.5-.9-5.800C21.200 14.700 24.200 12 27.5 9.800l2.300 2.900.3-4.5C34 6 38.300 4.600 43 4Z"/><path d="M4.5 44C12 33.5 22 21.5 36.5 10M4.5 44l4.5-1"/></svg><span>Découverte en solo</span><small>Tout en douceur</small></button>
+            <button type="button" class="chip-btn" data-prompt="Que conseillez-vous pour une soirée massage et ambiance sensorielle ?"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="rose" d="M24 4.500C29.5 10 30.5 13 30.5 15.500a6.5 6.5 0 0 1-13 0C17.5 12 21.5 10.5 24 4.500Z"/><path d="M24 26v-7"/><path class="voile" d="M11 26h26v14a3.5 3.5 0 0 1-3.5 3.500h-19A3.5 3.5 0 0 1 11 40Z"/><path d="M11 32c4.3 2.6 8.7-1.6 13 0s8.7 2.6 13 0"/></svg><span>Massage et ambiance</span><small>Huiles, bougies et parfums</small></button>
+            <button type="button" class="chip-btn" data-prompt="Je cherche un cadeau coquin mais élégant et chic."><svg viewBox="0 0 48 48" aria-hidden="true"><path class="rose" d="M24 17C20 11.5 22 5.5 28.5 3.5 32 8.5 30 14.5 24 17Z"/><path class="voile" d="M4 18.500C11 14.5 18 15 24 19 30 15 37 14.5 44 18.5 45 29 40 37 32.5 37 28 37 26.5 32 24 32 21.5 32 20 37 15.5 37 8 37 3 29 4 18.500Z"/><path d="M10 25.500C13 22.3 17.5 23 20 26.5 16.5 29.3 12.5 29 10 25.500ZM38 25.500C35 22.3 30.5 23 28 26.5 31.5 29.3 35.5 29 38 25.500Z" fill="#0b0714"/></svg><span>Cadeau coquin et chic</span><small>Élégant, à offrir</small></button>
+        </div>
+      </section>
+
+      <!-- MODE 4 : HOROSCOPE -->
+      <section class="panel" id="panel-voyant" role="tabpanel" aria-label="Horoscope">
+        <h2>Touchez votre signe pour consulter ma boule de cristal</h2>
+        <div class="chips-grid">
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Bélier"><b aria-hidden="true">♈︎</b><span>Bélier</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Taureau"><b aria-hidden="true">♉︎</b><span>Taureau</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Gémeaux"><b aria-hidden="true">♊︎</b><span>Gémeaux</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Cancer"><b aria-hidden="true">♋︎</b><span>Cancer</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Lion"><b aria-hidden="true">♌︎</b><span>Lion</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Vierge"><b aria-hidden="true">♍︎</b><span>Vierge</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Balance"><b aria-hidden="true">♎︎</b><span>Balance</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Scorpion"><b aria-hidden="true">♏︎</b><span>Scorpion</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Sagittaire"><b aria-hidden="true">♐︎</b><span>Sagittaire</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Capricorne"><b aria-hidden="true">♑︎</b><span>Capricorne</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Verseau"><b aria-hidden="true">♒︎</b><span>Verseau</span></button>
+            <button type="button" class="chip-btn signe" data-prompt="Mon signe est Poissons"><b aria-hidden="true">♓︎</b><span>Poissons</span></button>
+        </div>
+      </section>
+
+      <form class="chat-bar" id="chat-form">
+        <input type="text" id="chat-input" maxlength="500" placeholder="Parlez à Djinn Fizz…" aria-label="Votre message" autocomplete="off" enterkeyhint="send" />
+        <button type="submit" class="btn btn-primary" id="chat-send-btn">Envoyer</button>
+      </form>
+      <div class="chat-bar barre-jeux hidden" id="barre-jeux">
+        <button type="button" class="btn" id="btn-menu-jeux"><svg class="ico" aria-hidden="true"><use href="#ico-retour"/></svg>Les jeux</button>
+        <button type="button" class="btn" id="btn-ambiance" role="switch" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#ico-musique"/></svg><span>Ambiance : non</span></button>
+        <button type="button" class="btn btn-primary hidden" id="btn-emporter"><svg class="ico" aria-hidden="true"><use href="#ico-mobile"/></svg>Sur mon téléphone</button>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="lightbox" class="lightbox" aria-label="Votre affiche en grand">
+    <img id="lightbox-img" alt="Votre affiche en grand" />
+    <button type="button" class="btn btn-primary" id="btn-close-lightbox"><svg class="ico" aria-hidden="true"><use href="#ico-croix"/></svg>Fermer</button>
+  </dialog>
+
+  <dialog id="a2i-dialog" aria-labelledby="a2i-titre">
+    <h2 id="a2i-titre">Designed &amp; powered by <img src="images/a2i-lettres.svg" alt="A²i" width="54" height="49" /></h2>
+    <canvas id="a2i-qr" role="img" aria-label="QR code de la page A²i"></canvas>
+    <p class="muted">Cette borne est signée Adel &amp; Adel. Scannez pour découvrir leurs agents IA et bornes interactives.</p>
+    <button type="button" class="btn btn-primary" id="a2i-fermer">Fermer</button>
+  </dialog>
+
+  <dialog id="caisse-dialog" aria-labelledby="caisse-titre">
+    <h2 id="caisse-titre">Code de l'équipe</h2>
+    <p class="caisse-points" id="caisse-points" aria-hidden="true"></p>
+    <p class="muted" id="caisse-message" role="status"></p>
+    <div class="pave" id="pave"></div>
+    <div class="controls-row"><button type="button" class="btn" id="caisse-fermer">Annuler</button><button type="button" class="btn btn-primary" id="caisse-valider" disabled>Valider</button></div>
+  </dialog>
+
+  <dialog id="pay-dialog" aria-labelledby="pay-titre">
+    <h2 id="pay-titre">Payez avec votre téléphone</h2>
+    <canvas class="hidden" id="pay-qr" role="img" aria-label="QR code de paiement SumUp"></canvas>
+    <p class="pay-attente" id="pay-attente"></p>
+    <p class="pay-prix" id="pay-prix"></p>
+    <p class="muted" id="pay-message" role="status"></p>
+    <div class="controls-row"><button type="button" class="btn" id="pay-fermer">Annuler</button><button type="button" class="btn btn-primary hidden" id="pay-nouveau">Nouveau QR code</button></div>
+  </dialog>
+
+  <dialog id="tel-dialog" aria-labelledby="tel-titre">
+    <h2 id="tel-titre">Emportez vos cartes</h2>
+    <canvas id="tel-qr" role="img" aria-label="QR code du jeu complet sur téléphone"></canvas>
+    <p class="muted" id="tel-texte"></p>
+    <button type="button" class="btn btn-primary" id="tel-fermer">C'est fait</button>
+  </dialog>
+
+  <dialog id="idle-dialog" aria-labelledby="idle-title">
+    <h2 id="idle-title">Toujours là ?</h2>
+    <p class="muted">Par discrétion, l'écran s'efface dans <strong id="idle-count"></strong> secondes.</p>
+    <button type="button" class="btn btn-primary" id="idle-stay">Je continue</button>
+  </dialog>
+
+  <script src="vendor/qrcode-generator-2.0.4.js"></script>
+  <script src="qr.js"></script>
+  <script src="borne.js"></script>
+  <script src="sons.js"></script>
+  <script src="jeux.js"></script>
+</body>
+</html>

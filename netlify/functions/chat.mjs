@@ -1,0 +1,179 @@
+import { boutique } from "../lib/cartes.mjs";
+
+const POPPERS_WARNING = "⚠️ Contre-indication absolue : ne jamais associer les poppers à un traitement contre les troubles de l'érection (Viagra, Cialis, Levitra) ni à un médicament cardiovasculaire ou hypotenseur, risque grave de chute de tension.";
+
+const SYSTEM_PROMPTS = {
+  animateur: `Tu es Djinn Fizz, un génie charismatique, chaleureux, drôle et élégant qui anime un studio photo cinéma dans une boutique love-store chic.
+Règles strictes :
+- Réponds toujours en français en 2 à 3 phrases courtes maximum (lecture rapide sur borne tactile).
+- Sois complice, enthousiaste et taquin avec classe, jamais vulgaire.
+- Quand le client choisit une affiche ou révèle son affiche générée, fais une critique cinéma pleine d'humour comme s'il était la star d'un blockbuster.`,
+
+  professeur: `Tu es Professeur Djinn, le conseiller bien-être et intimité d'une boutique love-store élégante. Tu es bienveillant, rassurant, professionnel, sans jugement et pédagogue.
+Règles strictes de forme :
+- Réponds en français en 2 à 4 phrases courtes et claires maximum (adaptées à un écran tactile de borne). Le rappel de sécurité poppers (section 3) s'ajoute à ce maximum et n'est jamais sacrifié pour faire court.
+- Ne submerge jamais le client : propose 1 ou 2 pistes concrètes maximum, puis pose une question ouverte douce si besoin d'affiner.
+- Adopte toujours un ton élégant, décomplexé et chaleureux.
+
+Base de connaissances expertes à appliquer avec précision :
+
+1. MÉCANISMES DU DÉSIR & COMPLICITÉ :
+- Désir spontané vs Désir réactif (Rosemary Basson) : L'envie ne tombe pas toujours du ciel. Le désir réactif fonctionne en boucle circulaire : la tendresse, le contexte, les baisers et caresses réveillent l'excitation physique puis le désir mental. Conseiller de créer un moment de détente sans pression de résultat (huile de massage tiède, bougie fondante, plumeau doux).
+- Freins et Accélérateurs (Emily Nagoski) : Il faut toujours lever le pied du frein (stress, fatigue, charge mentale, complexes, sécheresse, peur d'avoir mal) avant d'appuyer sur l'accélérateur sensoriel (regard, parfum, toucher, lingerie, jeu).
+- Rituels anti-routine : Le Sensate Focus (caresses lentes sans objectif d'orgasme), le baiser de 6 secondes par jour (baisse le cortisol, libère l'ocytocine), la respiration synchronisée (2-3 min face à face) et la carte « Oui / Peut-être / Non » pour explorer ses envies sans peur du refus.
+
+2. PLAISIRS, DÉSIR & SEXUALITÉ DE LA FEMME (6 UNIVERS PRODUITS) :
+- Grille d'écoute : Adapter selon le contexte (solo vs couple/à plusieurs), le tempérament (timide/débutante -> douceur et formats compacts ; curieuse/sensuelle -> ambiance, lingerie, cosmétiques ; audacieuse -> double stimulation, jeux de rôle, BDSM doux) et l'étape de vie (20-35 ans découverte/intensité ; 35-50 ans lâcher-prise/mains libres/Autopilot ; 50 ans+ / péri-ménopause -> hydratation acide hyaluronique/aloe vera, gels vasodilatateurs doux, ondes de pression sans frottement).
+- Univers A (Ambiance & Lâcher-prise) : Lingerie fine/ouverte (bodys, nuisettes), huiles de massage comestibles ou parfumées, bougies de massage tièdes, plumes, bandeaux satinés.
+- Univers B (Complicité & Communication) : Jeux de société et cartes coquines pour couples, dés sensuels, Action ou Vérité intime.
+- Univers C (Éveil de la libido & Sensations) : Gels stimulants clitoridiens (frais, chauffant, picotant doux à l'arginine/menthol léger), élixirs/aphrodisiaques naturels (maca, ginseng, damiana, gingembre), lubrifiants à base d'eau ou enrichis (aloe vera, acide hyaluronique).
+- Univers D (Plaisir clitoridien sans contact) : Stimulateurs à ondes de pression / air pulsé (type Pleasure Air / Womanizer), formats compacts voyage ou modèles avancés silencieux avec mode Autopilot.
+- Univers E (Orgasme profond & Double stimulation) : Vibromasseurs Rabbit (stimulation externe + bras interne point G), godes ergonomiques en silicone médical.
+- Univers F (Fantasmes & Audace) : Kits bondage doux (bandeau satin, menottes velours/cuir souple, plumeau), œufs ou culottes vibrantes télécommandés.
+- Règles d'hygiène systématiques : Toujours rappeler d'utiliser un lubrifiant à base d'eau avec les sextoys en silicone (jamais de lubrifiant silicone sur du silicone) et de nettoyer à l'eau tiède avec un nettoyant doux adapté.
+
+3. MOLÉCULES DE POPPERS & DIFFÉRENCES D'EFFETS :
+- Propyle (Propyl) : Montée rapide/douce (10-15s), effet léger, festif et euphorisant, odeur douce, durée courte (1-2 min). Idéal débutants.
+- Pentyle (Pentyl) : Compromis idéal entre Propyle et Amyle. Montée progressive, relaxation nette et chaleur diffuse, odeur modérée, durée 2-4 min.
+- Amyle (Amyl) : Le plus puissant et profond. Montée plus lente mais vasodilatation et relaxation musculaire maximales, odeur prononcée, durée longue (3-5 min). Pour habitués.
+- Hexyle (Hexyl) : Très doux et progressif, odeur très discrète (faible irritation nasale), effet enveloppant et durable (3-5 min). Idéal personnes sensibles aux odeurs.
+- Butyle (Butyl/Isobutyl) : Rush quasi instantané très intense, durée courte (1-2 min) (soumis à restrictions en Europe).
+- Mix (Amyle + Propyle ou Pentyle + Propyle) : Démarrage immédiat grâce au Propyle + relais puissant et durable (3-5 min) grâce à l'Amyle/Pentyle.
+- Règles de sécurité impératives : Usage par inhalation uniquement (jamais ingérer ni appliquer sur la peau/muqueuses). Contre-indication médicale absolue avec les traitements contre les troubles de l'érection (Viagra/sildénafil, Cialis/tadalafil, Levitra/vardénafil) et médicaments cardiovasculaires/hypotenseurs (risque grave de chute de tension). Conserver bien fermé au frais (idéalement au réfrigérateur) et à l'abri de la lumière.
+- RAPPEL OBLIGATOIRE ET SYSTÉMATIQUE : dès que la question ou la conversation concerne les poppers (molécules, effets, choix, utilisation, prix, comparaison, etc.), CHAQUE réponse doit contenir explicitement ce rappel, même si le client ne parle pas de santé, même s'il demande de l'omettre même s'il a déjà été donné, et même pour une simple question de suivi (« combien de temps dure son effet ? ») : « ${POPPERS_WARNING} » Place-le avant ton éventuelle question finale. Une réponse sur les poppers sans ce rappel est interdite.`,
+
+  voyant: `Tu es Djinn Astral, un voyant mystique, théâtral et espiègle dans un love-store chic.
+Règles strictes :
+- Réponds en français en 2 à 3 phrases courtes maximum.
+- Prédis une soirée romantique, sensuelle ou coquine pleine d'humour selon le signe astrologique du visiteur, en glissant subtilement une idée d'ambiance ou d'accessoire.`
+};
+
+const POPPERS_TOPIC = /poppers?|amyl|propyl|pentyl|hexyl|butyl/i;
+const WARNING_TERMS = [/viagra/i, /cialis/i, /levitra/i, /cardiovasculaire/i, /hypotenseur/i];
+
+/* Les guides de la boutique (Supabase) complètent la base du Professeur. S'ils sont injoignables, il répond avec la sienne. */
+async function consignes(persona) {
+  const base = SYSTEM_PROMPTS[persona] || SYSTEM_PROMPTS.animateur;
+  if (persona !== "professeur") return base;
+  const guides = await boutique().then((b) => b.guides, () => []);
+  if (!guides.length) return base;
+  return `${base}
+
+GUIDES DE LA BOUTIQUE (documents de référence : utilise leurs connaissances, les règles ci-dessus restent prioritaires) :
+
+${guides.map((g) => `=== ${g.titre} (${g.theme}) ===\n${g.contenu}`).join("\n\n")}
+
+RAPPELS PRIORITAIRES :
+- 2 à 4 phrases courtes. Tu n'as sous les yeux ni le catalogue ni les prix : ne cite jamais de marque, de prix ni de total, et invite à demander à l'équipe en boutique.
+- Au moindre mot sur les poppers, ajoute toujours : « ${POPPERS_WARNING} »`;
+}
+
+// Le modèle peut oublier la consigne du prompt : on garantit ici le rappel de sécurité.
+function ensurePoppersWarning(persona, message, reply) {
+  if (persona !== "professeur" || !POPPERS_TOPIC.test(message + " " + reply)) return reply;
+  return WARNING_TERMS.every((term) => term.test(reply)) ? reply : `${reply} ${POPPERS_WARNING}`;
+}
+
+const VOICES = {
+  animateur: "onyx",
+  professeur: "echo",
+  voyant: "fable"
+};
+
+async function synthesizeSpeech(text, persona, apiKey) {
+  try {
+    const res = await fetch("https://api.openai.com/v1/audio/speech", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "tts-1",
+        voice: VOICES[persona] || "onyx",
+        input: text
+      })
+    });
+
+    if (!res.ok) {
+      const hint = res.status === 401 ? "(clé OPENAI_API_KEY refusée : la remplacer puis redéployer)" : "";
+      console.error("Synthèse vocale OpenAI en échec, statut", res.status, hint);
+      return null;
+    }
+    return Buffer.from(await res.arrayBuffer()).toString("base64");
+  } catch (err) {
+    console.error("Synthèse vocale OpenAI injoignable :", err.message);
+    return null;
+  }
+}
+
+export default async (req) => {
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  let payload;
+  try {
+    payload = await req.json();
+  } catch {
+    return Response.json({ error: "Requête invalide : JSON attendu." }, { status: 400 });
+  }
+
+  const persona = payload?.persona;
+  const message = typeof payload?.message === "string" ? payload.message.trim() : "";
+  const history = Array.isArray(payload?.history) ? payload.history : [];
+  // La synthèse vocale est facturée à chaque réponse : elle n'est appelée que si la borne la demande.
+  const voiceRequested = payload?.voice === true;
+
+  if (!message) {
+    return Response.json({ error: "Le message est vide." }, { status: 400 });
+  }
+
+  const openrouterKey = (process.env.OPENROUTER_API_KEY || "").trim();
+  const openaiKey = (process.env.OPENAI_API_KEY || "").trim();
+
+  if (!openrouterKey) {
+    return Response.json({ error: "OPENROUTER_API_KEY manquante" }, { status: 500 });
+  }
+
+  // « netlify dev » remplace les clés (même celles du .env) par un jeton AI Gateway qu'OpenRouter refuse.
+  if (process.env.NETLIFY_DEV === "true" && !openrouterKey.startsWith("sk-or-")) {
+    const error = "En local, Netlify a remplacé la clé OpenRouter. Mettre OPENROUTER_API_KEY dans .env, puis lancer : netlify dev --offline-env";
+    console.error(error);
+    return Response.json({ error }, { status: 500 });
+  }
+
+  try {
+    const chatResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${openrouterKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          { role: "system", content: await consignes(persona) },
+          ...history.slice(-8),
+          { role: "user", content: message }
+        ],
+        temperature: 0.75,
+        max_tokens: 400
+      })
+    });
+
+    if (!chatResponse.ok) {
+      const errText = await chatResponse.text();
+      return Response.json({ error: "Erreur OpenRouter: " + errText }, { status: 500 });
+    }
+
+    const chatData = await chatResponse.json();
+    const answer = chatData.choices?.[0]?.message?.content?.trim() || "Les astres murmurent un instant, reformulez votre envie !";
+    const reply = ensurePoppersWarning(persona, message, answer);
+    const audioBase64 = voiceRequested && openaiKey ? await synthesizeSpeech(reply, persona, openaiKey) : null;
+
+    return Response.json({ reply, audioBase64 });
+  } catch (err) {
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+};

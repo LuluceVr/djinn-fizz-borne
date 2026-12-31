@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0714" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Encaissement — Djinn Fizz</title>
+  <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/main.css" />
+  <style>
+    form { display: flex; flex-direction: column; gap: 14px; width: min(100%, 20rem); }
+    label { font-weight: 650; }
+    input { min-height: 56px; border: 2px solid rgba(245, 197, 66, 0.6); border-radius: 14px; background: #150e26; color: inherit; font: 600 1.6rem/1 system-ui, sans-serif; letter-spacing: 0.25em; text-align: center; }
+    a.btn { display: grid; place-content: center; text-align: center; text-decoration: none; font-size: 1.1rem; }
+    .demande { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 2px solid var(--gold); border-radius: 18px; background: rgba(31, 21, 56, 0.8); text-align: center; }
+    .demande strong { font: 700 2.6rem/1 var(--serif); color: var(--clair); }
+    #demandes { display: flex; flex-direction: column; gap: 14px; }
+    #avis { padding: 12px 14px; border-radius: 12px; background: rgba(245, 197, 66, 0.14); }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/images/portrait-animateur.jpg" alt="" width="56" height="56" />
+    <div><h1>Encaissement</h1><p>Téléphone de l'équipe</p></div>
+    <button type="button" class="hidden" id="btn-quitter">Déconnecter</button>
+  </header>
+
+  <main>
+    <section data-vue="porte" class="hidden">
+      <form id="connexion">
+        <label for="code">Code caisse de l'équipe</label>
+        <input id="code" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" required />
+        <button type="submit" class="btn">Connecter ce téléphone</button>
+        <p id="erreur" role="alert"></p>
+      </form>
+    </section>
+
+    <section data-vue="caisse" class="hidden">
+      <p id="avis" class="hidden" role="status"></p>
+      <div id="demandes" aria-live="polite"></div>
+      <p class="vide" id="vide">En attente de la borne. Gardez cette page ouverte : le montant s'affichera ici.</p>
+    </section>
+  </main>
+
+  <footer><a href="/a2i.html">Designed &amp; powered by <img src="/images/a2i-lettres.svg" alt="A²i" width="34" height="31" /></a></footer>
+  <script src="/sons.js"></script>
+  <script src="/caisse.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  included_files = ["public/affiches/**", "netlify/assets/**"]
+  external_node_modules = ["sharp"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+# Page des concepteurs : une seule version, hébergée avec la borne Personal Shopper.
+# « /A2I » : adresse en majuscules, pour un QR code moins dense.
+[[redirects]]
+  from = "/a2i.html"
+  to = "https://personal-shopper-borne.netlify.app/a2i"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/a2i"
+  to = "https://personal-shopper-borne.netlify.app/a2i"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/A2I"
+  to = "https://personal-shopper-borne.netlify.app/a2i"
+  status = 302
+  force = true
+
+# Rapport du projet à télécharger : adresse non devinable, absente des moteurs de recherche.
+# Pour le retirer du site : supprimer ce bloc et le dossier public/rapport-ecdf2225687c42d8.
+[[headers]]
+  for = "/rapport-ecdf2225687c42d8/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+
+[dev]
+  port = 8899
+  staticServerPort = 3998
