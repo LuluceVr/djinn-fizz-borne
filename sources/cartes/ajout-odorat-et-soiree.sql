@@ -1,5 +1,5 @@
--- PROPOSITION, NON EXÉCUTÉE : 5 cartes Odorat (à deux) et 30 cartes Soirée (groupe), à valider avant insertion.
--- La nouvelle colonne distingue les cartes de groupe ; les 90 cartes actuelles restent « duo ».
+-- EXÉCUTÉ dans Supabase le 31 décembre 2026, ne pas relancer : 5 cartes Odorat (à deux) et 30 cartes Soirée (groupe).
+-- La nouvelle colonne distingue les cartes de groupe ; les 90 cartes d'origine restent « duo ».
 begin;
 
 alter table public.cartes_jeux
