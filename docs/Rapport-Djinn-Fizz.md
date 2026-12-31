@@ -25,12 +25,13 @@ La borne est en ligne. Elle partage l'identité visuelle de la borne Personal Sh
 
 # 3. Les cartes
 
-Le jeu compte 90 cartes : 30 Tendres, 30 Complices et 30 Audacieuses.
+Le jeu compte 125 cartes : 43 Tendres, 42 Complices et 40 Audacieuses. 95 se jouent à deux et 30 sont réservées à la Soirée.
 
 | Où | Cartes jouables | Pourquoi |
 |:----------------|:--------------|:-------------------------------------------|
-| Sur la borne | 58 | Les Audacieuses et deux Complices ne conviennent pas à un écran public. |
-| Sur le téléphone | 89 | Toutes, sauf une carte qui parle de poppers, jamais proposée. |
+| Sur la borne | 63 | Les Audacieuses et deux Complices ne conviennent pas à un écran public. |
+| Sur le téléphone | 94 | Toutes les cartes à deux, sauf une qui parle de poppers, jamais proposée. |
+| En Soirée | 30 | Cartes de groupe, complétées par des Vérités du jeu à deux quand elles ont toutes été vues. |
 
 # 4. Le parcours de vente
 
@@ -100,10 +101,9 @@ La voix du Djinn est payante : elle est coupée par défaut.
 
 # 10. Ce qui reste à faire
 
-1. **Valider et ajouter les 35 nouvelles cartes** déjà rédigées : 5 sur l'Odorat et 30 pour la Soirée. Sans elles, la Soirée ne distribue que des Vérités, avec des doublons à 5 ou 6 joueurs.
-2. **Passer le code caisse à 6 chiffres**, comme convenu.
-3. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
-4. **Relier un lecteur SumUp Solo**, si la boutique en a besoin. Il n'est pas intégré aujourd'hui.
+1. **Passer le code caisse à 6 chiffres**, comme convenu.
+2. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
+3. **Relier un lecteur SumUp Solo**, si la boutique en a besoin. Il n'est pas intégré aujourd'hui.
 
 **Deux décisions à prendre**
 
