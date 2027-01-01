@@ -1,6 +1,7 @@
 import { HEURES_TELEPHONE } from "../lib/acces.mjs";
 import { boutique } from "../lib/cartes.mjs";
 import { signer } from "../lib/jetons.mjs";
+import { langueValide } from "../lib/langues.mjs";
 import { VALIDITE_MINUTES, creer, etatReglement, nouvelleReference } from "../lib/sumup.mjs";
 
 const refus = (statut, error) => Response.json({ error }, { status: statut });
@@ -14,7 +15,8 @@ export default async (req, context) => {
     if (!(centimes >= 100 && centimes <= 10_000)) throw new Error("prix_jeu_eur hors limites (de 1 à 100 €)");
 
     const reference = nouvelleReference();
-    const retour = `${new URL(req.url).origin}/merci?p=${signer("r", HEURES_TELEPHONE, `${reference}_${centimes}`)}`;
+    const langue = langueValide((await req.json().catch(() => null))?.langue);
+    const retour = `${new URL(req.url).origin}/merci?p=${signer("r", HEURES_TELEPHONE, `${reference}_${centimes}`)}${langue === "fr" ? "" : `&l=${langue}`}`;
     const { id, url } = await creer({ reference, centimes, retour });
     return Response.json({ url, suivi: signer("p", 1, `${id}_${centimes}`), prix: centimes / 100, secondes: VALIDITE_MINUTES * 60 });
   } catch (err) {

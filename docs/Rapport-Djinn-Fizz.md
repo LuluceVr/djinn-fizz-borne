@@ -72,7 +72,8 @@ Ce QR code s'affiche tout seul après l'achat d'un jeu à deux. **Après l'achat
 | Accès | Durée |
 |:-------------------------|:-------------------------------------------|
 | Jeu complet sur le téléphone | 24 heures à partir du paiement, même si le jeu est ouvert plus tard |
-| Main secrète d'une Soirée | 24 heures à partir de la distribution |
+| Main secrète distribuée par la borne | 24 heures à partir de la distribution |
+| Main secrète distribuée par un téléphone | Jusqu'à la fin de l'accès payé de ce téléphone |
 | Borne débloquée | 3 heures au maximum, ou jusqu'au client suivant, ou après 7 minutes 30 sans toucher l'écran |
 
 Avec un paiement par QR code, les 24 heures démarrent à l'affichage de ce QR code, juste avant le paiement.
@@ -87,9 +88,12 @@ Avec un paiement par QR code, les 24 heures démarrent à l'affichage de ce QR c
 | Supabase | Contient les cartes, le prix, le code caisse et les guides |
 | SumUp | Encaisse les paiements |
 | OpenRouter | Fournit les réponses du Djinn |
+| OpenAI | Lit les réponses à voix haute et transcrit les demandes dictées au micro |
 | Segmind | Crée les affiches |
 
-La voix du Djinn est payante : elle est coupée par défaut.
+La voix du Djinn est payante : elle est coupée par défaut. La dictée au micro est payante aussi, à chaque utilisation. Le son part chez OpenAI pour être transcrit ; la borne ne l'enregistre pas.
+
+**Langues.** La borne et la page du téléphone existent en français, en anglais et en espagnol. « Client suivant » remet la borne en français. La page de l'équipe, `/caisse`, reste en français.
 
 # 9. Où en est le projet
 

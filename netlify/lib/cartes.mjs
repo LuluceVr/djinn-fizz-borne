@@ -1,4 +1,5 @@
 import { magasin } from "./temporaire.mjs";
+import { traduireCarte } from "./traductions.mjs";
 
 /* Les tables Supabase de la boutique, gardées 5 min en mémoire. Chaque lecture réussie laisse une copie
    chez Netlify : si Supabase est injoignable, la borne joue avec cette copie, toujours récente. */
@@ -69,5 +70,8 @@ export function vitrine(cartes) {
   return [...choisies.values()];
 }
 
-export const publier = ({ id, niveau, type, sens_ou_zone, texte, duree_sec, suggestion_boutique }) =>
-  ({ id, niveau, type, sens: sens_ou_zone, texte, duree: duree_sec || 0, boutique: suggestion_boutique || "" });
+/* Les trois langues partent ensemble : le client change de drapeau en pleine partie, même sans réseau */
+export const publier = (c) => ({
+  id: c.id, niveau: c.niveau, type: c.type, sens: c.sens_ou_zone, texte: c.texte, duree: c.duree_sec || 0,
+  boutique: c.suggestion_boutique || "", langues: traduireCarte(c)
+});

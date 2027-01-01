@@ -44,3 +44,7 @@
 [dev]
   port = 8899
   staticServerPort = 3998
+
+# Chaque aperçu passe d'abord les tests (droits payés, échéances, syntaxe). La mise en ligne n'est pas concernée.
+[context.deploy-preview]
+  command = "npm test"

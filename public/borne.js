@@ -111,11 +111,13 @@ const btnVoice = document.getElementById("btn-voice");
 
 /* ================= BULLE DU DJINN ================= */
 /* Le texte vient aussi de l'IA et des noms de fichiers : il est échappé, seul **gras** est mis en forme */
-/* Espace insécable avant « ! ? : ; » : le signe ne passe jamais seul à la ligne */
-const typo = (texte) => texte.replace(/ ([!?:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+let bulle = ""; /* phrase française du code, ou réponse de l'IA telle quelle */
 function ecrireBulle(texte) {
+  bulle = texte;
   speechBubble.textContent = "";
-  typo(texte).split(/\*\*(.+?)\*\*/).forEach((morceau, i) => {
+  /* L'invitation « Ask me in your language » n'accompagne que les mots d'accueil */
+  speechBubble.parentElement.classList.toggle("bienvenue", Object.values(personaConfig).some((p) => p.welcome === texte));
+  typo(tr(texte)).split(/\*\*(.+?)\*\*/).forEach((morceau, i) => {
     speechBubble.append(i % 2 ? Object.assign(document.createElement("strong"), { textContent: morceau }) : morceau);
   });
   speechBubble.scrollTop = 0;
@@ -331,7 +333,7 @@ try {
 function renderVoiceButton() {
   btnVoice.setAttribute("aria-checked", String(voiceEnabled));
   btnVoice.querySelector("use").setAttribute("href", voiceEnabled ? "#ico-voix-oui" : "#ico-voix-non");
-  btnVoice.querySelector("span").textContent = voiceEnabled ? "Voix : oui" : "Voix : non";
+  ecrire(btnVoice.querySelector("span"), voiceEnabled ? "Voix : oui" : "Voix : non");
 }
 
 btnVoice.addEventListener("click", () => {
@@ -406,10 +408,8 @@ async function loadPosters() {
 function renderPosters() {
   postersGrid.textContent = "";
   if (!postersList.length) {
-    postersGrid.append(Object.assign(document.createElement("p"), {
-      className: "posters-vide muted",
-      textContent: "Aucune affiche pour l'instant. Ajoutez la vôtre avec le bouton ci-dessus."
-    }));
+    postersGrid.append(ecrire(Object.assign(document.createElement("p"), { className: "posters-vide muted" }),
+      "Aucune affiche pour l'instant. Ajoutez la vôtre avec le bouton ci-dessus."));
     return;
   }
 
@@ -418,7 +418,7 @@ function renderPosters() {
     card.classList.toggle("selected", selectedPoster?.src === poster.src);
     card.append(
       Object.assign(document.createElement("img"), { loading: "lazy", alt: "", src: poster.src }),
-      Object.assign(document.createElement("span"), { textContent: poster.title })
+      /^Réf\. /.test(poster.title) ? ecrire(document.createElement("span"), "Réf. {n}", { n: poster.title.slice(5) }) : ecrire(document.createElement("span"), poster.title)
     );
     card.addEventListener("click", () => selectPoster(poster));
     postersGrid.append(card);
@@ -543,7 +543,7 @@ function showCameraProblem(err) {
   else if (err.name === "NotFoundError") message = "Aucune caméra détectée. Branchez-en une ou importez une photo.";
   else if (err.name === "NotReadableError") message = "La caméra est déjà utilisée par une autre application. Fermez-la, puis réessayez.";
 
-  cameraMessage.textContent = message;
+  ecrire(cameraMessage, message);
   cameraOpenTab.href = window.location.href;
   cameraOpenTab.classList.toggle("hidden", !embedded);
   cameraRetry.classList.toggle("hidden", embedded);
@@ -666,7 +666,7 @@ function startMagicProgress() {
     const offset = circumference - (p / 100) * circumference;
     magicProgressCircle.style.strokeDashoffset = offset;
     const currentStep = steps.find((s) => p <= s.limit) || steps[steps.length - 1];
-    magicStepText.textContent = currentStep.label;
+    ecrire(magicStepText, currentStep.label);
   }
 
   updateUI(0);
@@ -686,7 +686,7 @@ function stopMagicProgress(success = true) {
   if (success) {
     magicPercent.textContent = "100%";
     magicProgressCircle.style.strokeDashoffset = 0;
-    magicStepText.textContent = "Et voilà le résultat !";
+    ecrire(magicStepText, "Et voilà le résultat !");
   }
   setTimeout(() => {
     magicLoader.classList.add("hidden");
@@ -865,7 +865,7 @@ function afficherPersona(mode) {
   currentPersona = mode;
   modeBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
   Object.keys(panels).forEach((key) => panels[key].classList.toggle("active", key === mode));
-  personaRole.textContent = personaConfig[mode].role;
+  ecrire(personaRole, personaConfig[mode].role);
   djinnImg.src = personaSprites[mode].closed;
   /* Les jeux n'utilisent pas l'IA : leur barre remplace celle du tchat */
   chatForm.classList.toggle("hidden", mode === "jeux");
@@ -880,6 +880,7 @@ modeBtns.forEach((btn) => {
     if (mode === currentPersona || generation) return; /* une affiche est en cours de création */
 
     const quitteLaPose = !stepSelfie.classList.contains("hidden");
+    annulerDictee();
     faireTaire();
     afficherPersona(mode);
     chatHistory = [];
@@ -921,6 +922,7 @@ async function sendChatMessage(text) {
         persona: currentPersona,
         message: text,
         history: chatHistory,
+        langue: Langue.code,
         voice: voiceEnabled
       })
     });
@@ -968,7 +970,9 @@ chatForm.addEventListener("submit", (e) => {
 document.querySelectorAll(".chip-btn").forEach((chip) => {
   chip.addEventListener("click", () => {
     const prompt = chip.dataset.prompt;
-    if (prompt) sendChatMessage(prompt);
+    if (!prompt) return;
+    const signe = /^Mon signe est (.+)$/.exec(prompt)?.[1];
+    sendChatMessage(signe ? tr("Mon signe est {signe}", { signe: tr(signe) }) : tr(prompt));
   });
 });
 
@@ -979,6 +983,154 @@ chatInput.addEventListener("blur", () => {
   if (!avatarWrapper.classList.contains("state-bounce")) {
     setAvatarState("state-idle");
   }
+});
+
+/* ================= DICTÉE AU MICRO ================= */
+/* Le son n'est gardé ni sur la borne ni sur le serveur : il est transcrit, puis oublié. */
+const btnMicro = document.getElementById("btn-micro");
+const amorce = document.getElementById("amorce");
+const microPossible = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.AudioContext);
+const DICTEE_MAX_MS = 15000, SILENCE_MS = 1600, SANS_VOIX_MS = 6000, SEUIL_VOIX = 0.018;
+let dictee = null;
+let etatDictee = ""; /* « », « ecoute » ou « transcrit » */
+
+/* « Une envie ? Dites-le (micro) ou tapez-le (clavier) » : les pictogrammes sont dans la phrase */
+function peindreAmorce() {
+  const phrases = etatDictee === "ecoute" ? ["Je vous écoute… touchez pour terminer"] : etatDictee ? ["Je note…"]
+    : ["Une envie ?", microPossible ? "Dites-le {micro} ou tapez-le {clavier}" : "Tapez-la {clavier}"];
+  amorce.replaceChildren(...phrases.flatMap((phrase, i) => typo(tr(phrase)).split(/(\{\w+\})/).filter((m) => m.trim()).map((bout) => {
+    const nom = /^\{(\w+)\}$/.exec(bout)?.[1];
+    if (!nom) return Object.assign(document.createElement("span"), { textContent: bout.trim(), className: phrases.length > 1 && !i ? "amorce-debut" : "" });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `#ico-${nom}`);
+    svg.append(use);
+    return svg;
+  })));
+}
+
+function etatMicro(etat) {
+  etatDictee = etat;
+  btnMicro.classList.toggle("ecoute", etat === "ecoute");
+  btnMicro.disabled = etat === "transcrit";
+  chatInput.disabled = etat !== "";
+  peindreAmorce();
+}
+
+function annulerDictee() {
+  if (!dictee) return;
+  dictee.annulation.abort();
+  dictee.arreter();
+}
+
+async function dicter() {
+  if (dictee) return dictee.arreter();
+  if (generation) return;
+  const annulation = new AbortController(), { signal } = annulation;
+  const courante = dictee = { annulation, arreter: () => annulation.abort() };
+  const finir = () => {
+    if (dictee !== courante) return;
+    dictee = null;
+    etatMicro("");
+    setAvatarState("state-idle");
+  };
+  let flux;
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (err) {
+    console.warn("Micro refusé :", err.name);
+    finir();
+    if (!signal.aborted) speakText("Le micro n'est pas autorisé sur cette borne. Écrivez-moi au clavier.");
+    return;
+  }
+  let texte = null;
+  try {
+    if (signal.aborted) return;
+    faireTaire(); /* le Djinn se tait pour écouter */
+    chatInput.value = "";
+    etatMicro("ecoute");
+    setAvatarState("state-listening");
+    const son = await enregistrer(flux, courante);
+    flux.getTracks().forEach((piste) => piste.stop());
+    if (signal.aborted) return;
+    setAvatarState("state-idle");
+    if (!son) texte = "";
+    else {
+      etatMicro("transcrit");
+      const res = await fetch(`/api/ecoute?langue=${Langue.code}`, { method: "POST", headers: { "Content-Type": son.type }, body: son, signal });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `statut ${res.status}`);
+      texte = data.texte;
+    }
+  } catch (err) {
+    if (!signal.aborted) console.warn("Dictée indisponible :", err.message);
+  } finally {
+    flux.getTracks().forEach((piste) => piste.stop());
+    finir();
+  }
+  if (signal.aborted) return;
+  if (texte === null) speakText("La dictée fait une pause. Écrivez-moi au clavier.");
+  else if (!texte) speakText("Je n'ai rien entendu. Réessayez, ou écrivez-moi.");
+  else sendChatMessage(texte);
+}
+
+/* S'arrête seul après un silence. Renvoie null si personne n'a parlé : rien n'est alors envoyé, ni facturé. */
+async function enregistrer(flux, courante) {
+  const type = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
+  const enregistreur = new MediaRecorder(flux, type ? { mimeType: type } : {});
+  const morceaux = [];
+  enregistreur.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
+  const termine = new Promise((suite) => { enregistreur.onstop = suite; });
+  courante.arreter = () => { if (enregistreur.state !== "inactive") enregistreur.stop(); };
+
+  const contexte = new AudioContext(), analyse = contexte.createAnalyser();
+  contexte.createMediaStreamSource(flux).connect(analyse);
+  const onde = new Float32Array(analyse.fftSize);
+  const debut = Date.now();
+  let aParle = false, dernierSon = debut;
+  const veille = setInterval(() => {
+    analyse.getFloatTimeDomainData(onde);
+    if (Math.sqrt(onde.reduce((s, v) => s + v * v, 0) / onde.length) > SEUIL_VOIX) { aParle = true; dernierSon = Date.now(); }
+    if (Date.now() - debut > DICTEE_MAX_MS || Date.now() - dernierSon > (aParle ? SILENCE_MS : SANS_VOIX_MS)) courante.arreter();
+  }, 100);
+  enregistreur.start();
+  await termine;
+  clearInterval(veille);
+  contexte.close();
+  return aParle ? new Blob(morceaux, { type: enregistreur.mimeType }) : null;
+}
+
+document.getElementById("saisie").classList.toggle("sans-micro", !microPossible);
+btnMicro.classList.toggle("hidden", !microPossible);
+btnMicro.addEventListener("click", dicter);
+document.getElementById("btn-clavier").addEventListener("click", () => {
+  chatInput.focus();
+  navigator.virtualKeyboard?.show(); /* sans effet là où le navigateur l'ouvre déjà */
+});
+
+/* ================= ADRESSE ET HORAIRES ================= */
+const coordonnees = document.getElementById("coordonnees");
+let infosBoutique = null;
+function peindreCoordonnees() {
+  const infos = [infosBoutique?.adresse, infosBoutique?.horaires?.[Langue.code]].filter(Boolean);
+  coordonnees.replaceChildren(...infos.map((texte) => Object.assign(document.createElement("span"), { textContent: texte })));
+  coordonnees.classList.toggle("hidden", !infos.length);
+}
+async function chargerCoordonnees() {
+  try {
+    const res = await fetch("/api/boutique");
+    if (!res.ok) throw new Error(`statut ${res.status}`);
+    infosBoutique = await res.json();
+  } catch (err) {
+    console.warn("Coordonnées de la boutique indisponibles :", err.message);
+  }
+  peindreCoordonnees();
+}
+
+Langue.surChangement(() => {
+  ecrireBulle(bulle);
+  peindreAmorce();
+  peindreCoordonnees();
 });
 
 /* ================= CLIENT SUIVANT : PLUS AUCUNE TRACE ================= */
@@ -992,6 +1144,7 @@ function clientSuivant() {
   magicLoader.classList.add("hidden");
 
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  annulerDictee();
   stopCamera();
   faireTaire();
   oublierSelfie();
@@ -1011,6 +1164,7 @@ function clientSuivant() {
   Jeux.reinitialiser();
   ouvrirPortes(false);
   afficherPersona("animateur");
+  Langue.choisir("fr"); /* le client suivant retrouve l'écran d'origine */
   speakText(personaConfig.animateur.welcome);
   touche = false;
 }
@@ -1030,7 +1184,7 @@ function surveillerInactivite() {
   clearTimeout(minuterieInactivite);
   minuterieInactivite = setTimeout(() => {
     if (!touche) return;
-    if (generation || (currentAudio && !currentAudio.paused)) {
+    if (generation || dictee || (currentAudio && !currentAudio.paused)) {
       surveillerInactivite();
       return;
     }
@@ -1067,4 +1221,7 @@ document.getElementById("a2i-fermer").addEventListener("click", () => a2iDialog.
 
 /* ================= INITIALISATION ================= */
 QR.signer(document.getElementById("a2i-qr-mini"));
+ecrireBulle(personaConfig.animateur.welcome);
+peindreAmorce();
+chargerCoordonnees();
 loadPosters();

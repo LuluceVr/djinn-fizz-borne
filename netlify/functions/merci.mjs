@@ -1,12 +1,35 @@
 import { signerJusque, verifier } from "../lib/jetons.mjs";
+import { langueValide } from "../lib/langues.mjs";
 import { suivreReference } from "../lib/sumup.mjs";
 
 const ESSAIS_AUTOMATIQUES = 15;
 const PRIVE = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
 
-function page(titre, texte, { statut = 200, suite = "", auto = false } = {}) {
+const TEXTES = {
+  fr: {
+    verifier: "Vérifier maintenant",
+    perime: ["Ce lien n'est plus valable", "L'accès aux cartes est terminé, ou l'adresse est incomplète. L'équipe de la boutique peut vous aider."],
+    echec: ["Le paiement n'a pas abouti", "Vos cartes restent dans la lampe. Demandez un nouveau QR code sur la borne, ou réglez en caisse."],
+    attente: ["Vérification du paiement…", "SumUp n'a pas encore confirmé votre règlement. Vos cartes s'ouvriront ici dès sa réponse."]
+  },
+  en: {
+    verifier: "Check now",
+    perime: ["This link is no longer valid", "Access to the cards has ended, or the address is incomplete. The shop team can help you."],
+    echec: ["The payment did not go through", "Your cards are still in the lamp. Ask for a new QR code on the kiosk, or pay at the till."],
+    attente: ["Checking your payment…", "SumUp has not confirmed your payment yet. Your cards will open here as soon as it does."]
+  },
+  es: {
+    verifier: "Comprobar ahora",
+    perime: ["Este enlace ya no es válido", "El acceso a las cartas ha terminado, o la dirección está incompleta. El equipo de la tienda puede ayudarle."],
+    echec: ["El pago no se ha completado", "Sus cartas siguen en la lámpara. Pida un nuevo código QR en el quiosco, o pague en caja."],
+    attente: ["Comprobando el pago…", "SumUp aún no ha confirmado su pago. Sus cartas se abrirán aquí en cuanto lo haga."]
+  }
+};
+
+function page(langue, nom, { statut = 200, suite = "", auto = false } = {}) {
+  const [titre, texte] = TEXTES[langue][nom];
   return new Response(`<!DOCTYPE html>
-<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titre} — Djinn Fizz</title>
+<html lang="${langue}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titre} — Djinn Fizz</title>
 ${auto ? `<meta http-equiv="refresh" content="4;url=${suite}">` : ""}
 <style>
 @font-face { font-family: Lora; src: url(/fonts/lora.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
@@ -15,7 +38,7 @@ body { min-height: 100dvh; display: flex; flex-direction: column; align-items: c
 h1 { font: 600 1.5rem/1.25 Lora, Georgia, serif; color: #ffe082; }
 p { max-width: 32rem; color: #cbd5e1; }
 a { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 22px; border-radius: 999px; background: linear-gradient(135deg, #f5c542, #d9a520); color: #140c24; font-weight: 650; text-decoration: none; }
-</style></head><body><h1>${titre}</h1><p>${texte}</p>${suite ? `<a href="${suite}">Vérifier maintenant</a>` : ""}</body></html>`, {
+</style></head><body><h1>${titre}</h1><p>${texte}</p>${suite ? `<a href="${suite}">${TEXTES[langue].verifier}</a>` : ""}</body></html>`, {
     status: statut,
     headers: {
       ...PRIVE,
@@ -29,9 +52,10 @@ a { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 2
 export default async (req) => {
   const { searchParams } = new URL(req.url);
   const jeton = searchParams.get("p");
+  const langue = langueValide(searchParams.get("l"));
   const essai = Math.max(0, Number.parseInt(searchParams.get("n"), 10) || 0);
   const acces = verifier(jeton, "r");
-  if (!acces) return page("Ce lien n'est plus valable", "Il fonctionne 24 heures après le paiement. L'équipe de la boutique peut vous aider.", { statut: 403 });
+  if (!acces) return page(langue, "perime", { statut: 403 });
 
   const [reference, centimes] = acces.contenu.split("_");
   let etat = "attente";
@@ -43,11 +67,11 @@ export default async (req) => {
   if (etat === "paye") {
     /* Même échéance que ce lien : le rouvrir rend le même jeu, sans prolonger les 24 heures */
     const telephone = signerJusque("d", acces.fin / 1000, reference);
-    return new Response(null, { status: 302, headers: { ...PRIVE, Location: `/main.html#${telephone}` } });
+    return new Response(null, { status: 302, headers: { ...PRIVE, Location: `/main.html#${telephone}${langue === "fr" ? "" : `~~${langue}`}` } });
   }
-  if (etat !== "attente") return page("Le paiement n'a pas abouti", "Vos cartes restent dans la lampe. Demandez un nouveau QR code sur la borne, ou réglez en caisse.");
-  return page("Vérification du paiement…", "SumUp n'a pas encore confirmé votre règlement. Vos cartes s'ouvriront ici dès sa réponse.", {
-    suite: `/merci?p=${jeton}&amp;n=${essai + 1}`,
+  if (etat !== "attente") return page(langue, "echec");
+  return page(langue, "attente", {
+    suite: `/merci?p=${jeton}&amp;n=${essai + 1}&amp;l=${langue}`,
     auto: essai < ESSAIS_AUTOMATIQUES
   });
 };

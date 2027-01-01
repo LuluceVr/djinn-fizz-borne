@@ -1,6 +1,6 @@
 # Djinn Fizz V2 : plan révisé des étapes 2 à 5
 
-Révision du 1er janvier 2027. L'étape 1 est codée et attend votre recette. Les étapes 2 à 5 ne commencent qu'après votre accord sur ce document.
+Révision du 1er janvier 2027. L'étape 1 est en ligne et attend votre recette sur la vraie tablette, un vrai iPhone et avec un vrai paiement. Les étapes 2 à 5 ne commencent qu'après votre accord sur ce document.
 
 ## 1. Transfert sur le téléphone et inactivité
 
@@ -18,7 +18,9 @@ Le bouton actuel, « Sur mon téléphone », prend ce nom. Il reste visible pend
 | Mains de Soirée données par un téléphone | Alignées sur l'échéance payée (étape 1) | Identique |
 | Partie ouverte sur la borne | 3 h au plus | Identique, sans jamais dépasser l'échéance payée |
 
-Avec un QR code SumUp, les 24 h partent de l'affichage de ce QR code, quelques minutes avant le paiement. Je propose de les faire partir de la confirmation du paiement.
+Avec un QR code SumUp, il existe aujourd'hui deux échéances proches. Le téléphone qui a payé compte 24 h depuis l'affichage du QR code de paiement. Le QR code « Emportez vos cartes » de la borne compte 24 h depuis la confirmation. Je propose une seule échéance, fixée à la confirmation du paiement.
+
+Les écrans affichent désormais le jour et l'heure de fin, lus dans le jeton signé, au lieu de « 24 heures ».
 
 ### Verrouillage après 7 min 30
 
@@ -29,7 +31,7 @@ Avec un QR code SumUp, les 24 h partent de l'affichage de ce QR code, quelques m
 
 **La perte est définitive sur la borne, mais pas pour le client : l'accès se récupère côté serveur.**
 
-- Au paiement, le serveur garde une fiche : numéro de session, formule, échéance, moyen de paiement, référence SumUp. Aucun nom, aucun numéro de téléphone, aucune carte jouée. La fiche est effacée à l'échéance.
+- Au paiement, le serveur garde une fiche : numéro de session, formule, échéance, moyen de paiement, référence SumUp. Aucun nom, aucun numéro de téléphone, aucune carte jouée. La fiche est effacée à l'échéance ; seul le journal des réouvertures reste plus longtemps (partie 8).
 - La borne affiche un **numéro de partie** à 4 chiffres après le paiement. Il ne donne aucun droit à lui seul.
 - L'équipe ouvre la page `/caisse` de son téléphone, retrouve la partie et touche « Rouvrir ». Elle obtient un QR code pour le client.
 - L'accès rouvert garde **la même formule et la même échéance**. Chaque réouverture est notée dans la fiche, pour repérer un abus.
@@ -92,13 +94,17 @@ Trois nouvelles tables au lieu de huit.
 | `jeux` (nouvelle) | Titre, accroche, règles, mécanique et ses réglages, joueurs min/max, coffret, ordre, actif |
 | `formules` (nouvelle) | Titre, prix, cartes offertes, jeux ouverts, active |
 | `medias` (nouvelle) | Tous les visuels : coffrets, affiches, logo, costumes. Usage, personnage, pose, dates de saison, actif |
-| `cartes_jeux` (complétée) | Paquet, active, « téléphone seulement », « jouable en groupe » |
-| `config_djinn` (complétée) | Enseigne, adresse, horaires, services, personnalités, code caisse, délais, animation du coffret, numéro de version |
+| `cartes_jeux` (complétée) | Paquet, active, « téléphone seulement », « jouable en groupe », texte et article en anglais et en espagnol |
+| `config_djinn` (complétée) | Enseigne, adresse, horaires (en trois langues), services, personnalités, code caisse, délais, animation du coffret, numéro de version |
 | `guides_experts` (inchangée) | Guides produits |
 
 - Les fiches de session payée vont dans le stockage temporaire déjà utilisé pour les photos et la caisse. Il sait effacer ce qui est périmé.
 - Le journal des modifications est retiré du périmètre.
 - RLS activé partout, sans accès public. Les droits inutiles des rôles publics sont retirés.
+
+**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie : le client lit un texte relu, sans attente, sans coût et même hors ligne. Elles sont aujourd'hui dans le code. Le script `sources/cartes/colonnes-traductions.sql`, prêt mais **non exécuté**, les place dans Supabase. Une colonne remplie passe alors avant le code.
+
+Si un texte français change, sa traduction du code n'est plus affichée : la carte reste en français jusqu'à la nouvelle traduction. Une traduction enregistrée dans Supabase n'a pas cette protection : `/admin` devra signaler celles à revoir.
 
 **Mono-enseigne.** Aucune colonne `enseigne_id`. Le multi-boutiques, avec isolation complète des données, fera l'objet d'une phase dédiée au moment de la commercialisation.
 
@@ -108,7 +114,7 @@ Trois nouvelles tables au lieu de huit.
 
 | Onglet | Contenu |
 |:--|:--|
-| Jeux et cartes | Jeux, règles, cinq mécaniques, cartes à l'unité, par lot ou en CSV. Alerte au-delà de 156 caractères. |
+| Jeux et cartes | Jeux, règles, cinq mécaniques, cartes à l'unité, par lot ou en CSV. Alerte au-delà de 156 caractères. Anglais et espagnol proposés par l'IA à l'enregistrement, puis relus. |
 | Formules | Gratuites, ou de 1 à 100 € |
 | Visuels | Coffrets, costumes, affiches, animation du coffret oui ou non |
 | Boutique | Enseigne, logo, coordonnées, horaires, services |
@@ -132,6 +138,31 @@ Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 1
 
 ## 8. Vos décisions
 
-1. **Téléphone hors ligne :** choix A ou B (partie 3) ?
-2. **Récupération :** le numéro de partie et la réouverture par l'équipe vous conviennent-ils ?
-3. **Base de test :** un second projet Supabase est nécessaire dès l'étape 2, pour que les aperçus ne modifient pas la vraie boutique. Son coût sera vérifié et soumis à votre accord avant sa création.
+Rien n'est commencé sur ces points.
+
+### 1. Téléphone hors ligne
+
+La consigne de départ demande une vérification à chaque tirage. Le choix A s'en écarte sur le téléphone.
+
+| | A : vérifié au chargement | B : vérifié à chaque tirage |
+|:--|:--|:--|
+| Sans réseau | Le jeu continue jusqu'à l'échéance | Le jeu s'arrête |
+| Cartes dans le téléphone | Toutes, dès l'ouverture | Une par une |
+| Client qui bricole son téléphone | Peut garder les textes après l'échéance | Ne garde que les cartes déjà tirées |
+| Nouvelle distribution de Soirée | Toujours vérifiée | Toujours vérifiée |
+
+**Recommandation : B sur la borne, A sur le téléphone.** La borne est connectée et sert à tous les clients. Sur le téléphone, le risque se limite à des textes déjà payés, pour un jeu à 1,50 €. Si la consigne prime, B s'applique partout et la mention « même sans réseau » disparaît.
+
+### 2. Récupération par l'équipe
+
+Le numéro de partie à 4 chiffres sert à retrouver une partie, jamais à l'ouvrir. Si vous validez ce mécanisme :
+
+- **Authentification :** seul un téléphone connecté à `/caisse` peut rouvrir une partie. Changer le code caisse le déconnecte.
+- **Journal :** date, numéro de partie, formule, échéance et téléphone utilisé (numéro d'appareil). Aucune donnée sur le client. Conservation proposée : 30 jours.
+- **Limites :** trois réouvertures par partie, même formule, même échéance.
+
+Le code caisse est commun à l'équipe : le journal désigne un appareil, pas une personne.
+
+### 3. Base de test
+
+Aucun second projet Supabase n'est créé avant la validation de son coût.

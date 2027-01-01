@@ -25,13 +25,16 @@
 
 /* ================= COFFRET ================= */
 .coffret-scene { display: flex; align-items: center; justify-content: center; gap: 40px; flex: 1; min-height: 0; container-type: size; }
-.coffret { position: relative; flex-shrink: 0; height: min(84cqh, 620px); margin-top: 5cqh; aspect-ratio: 7 / 12; border: none; background: none; container-type: inline-size; }
+.coffret { position: relative; flex-shrink: 0; height: min(58cqh, 430px); margin-top: 12cqh; /* au-dessus : la place des cartes qui montent */ aspect-ratio: 7 / 12; border: none; background: none; container-type: inline-size; transform: perspective(1300px) rotateY(13deg); }
+/* Relief en trompe-l'œil : image fixe inclinée, tranche, ombre portée et reflet. Rien ne bouge, et le texte voisin garde sa place. */
+.coffret::before { content: ""; position: absolute; inset: 14% 0 0 -5cqw; border-radius: 2cqw; box-shadow: 5cqw 5cqw 11cqw 1cqw rgba(3, 1, 10, 0.72), 1cqw 2cqw 3cqw rgba(3, 1, 10, 0.6); }
 .coffret > span { position: absolute; }
 .coffret-carte { inset: 2% 5% 6%; transform-origin: 50% 105%; }
 /* Boîte et couvercle portent le même visuel, découpé : un coffret envoyé depuis /admin remplacera les deux d'un coup */
-.coffret-face { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5cqw; border-radius: 3cqw; background: url("/images/cartes/coffret.svg") center / 100% 100% no-repeat, linear-gradient(100deg, #1a0f38, #43257a 46%, #2a1656 54%, #150c2e); color: #fff0bc; }
-.boite { clip-path: inset(30% 0 0 0); }
-.couvercle { clip-path: inset(0 0 70% 0); }
+.coffret-face { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5cqw; border-radius: 0 1.5cqw 1.5cqw 0; box-shadow: inset 1px 0 rgba(255, 240, 188, 0.45); background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.13) 34%, rgba(255, 255, 255, 0.04) 46%, transparent 47%), url("/images/cartes/coffret.svg") center / 100% 100% no-repeat, linear-gradient(100deg, #1a0f38, #43257a 46%, #2a1656 54%, #150c2e); color: #fff0bc; }
+.coffret-face::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 6cqw; clip-path: polygon(0 1.6%, 100% 0, 100% 100%, 0 98.4%); background: linear-gradient(#d4af37, #d4af37) 0 30% / 100% 2px no-repeat, linear-gradient(90deg, #07040f, #1d1140); } /* tranche */
+.boite { clip-path: inset(30% 0 0 -6cqw); }
+.couvercle { clip-path: inset(0 0 70% -6cqw); }
 .coffret-face::after { content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 2px; margin-top: -1px; background: #d4af37; }
 .coffret-face b { position: absolute; top: 15%; font: 600 9cqw/1 var(--serif); letter-spacing: 0.14em; text-indent: 0.14em; }
 .coffret-face svg { width: 27cqw; height: 27cqw; fill: none; stroke: url(#trait-or); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -167,15 +170,15 @@
   .moyeu { border-width: 2px; font-size: 1rem; }
   .coffret-face i { display: none; }
   .coffret-scene { flex-direction: column; gap: 14px; }
-  .coffret { height: 42cqh; margin-top: 9cqh; }
+  .coffret { height: 33cqh; margin-top: 12cqh; }
   .coffret-fiche { align-items: center; gap: 9px; text-align: center; font-size: 0.94rem; }
   .coffret-fiche h2 { font-size: 1.4rem; }
   .coffret-infos, .regles { gap: 4px; }
   .carte-boutique { max-width: none; padding: 6px 10px; font-size: 0.86rem; }
-  .soiree-qr { flex-direction: column; gap: 12px; text-align: center; }
+  .soiree-qr { flex-direction: column; justify-content: safe center; gap: 8px; text-align: center; }
   .soiree-qr > div { align-items: center; gap: 6px; }
   .soiree-qr h2 { font-size: 1.3rem; }
-  .soiree-qr canvas { width: min(56vw, 25dvh); height: min(56vw, 25dvh); }
+  .soiree-qr canvas { width: min(50vw, 22dvh); height: min(50vw, 22dvh); }
   .surnom { min-height: 34px; padding: 2px 10px; font-size: 0.82rem; }
   .nom { min-width: 70px; min-height: 42px; padding: 4px 10px; font-size: 0.92rem; }
   .touche { font-size: 1rem; }
@@ -185,11 +188,13 @@
 /* Petits écrans : la carte et le coffret prennent toute la place, sinon leur texte serait illisible */
 @media (max-width: 600px), (max-height: 700px) {
   :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { position: fixed; inset: 0; z-index: 4; padding: 10px 12px 12px; background: var(--velours); }
+  :is([data-ecran="carte"], [data-ecran="coffret"])[inert] { visibility: hidden; } /* derrière le voile, plus petit : leurs boutons inactifs dépasseraient */
 }
 @media (max-width: 600px) { :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { padding-bottom: 68px; } } /* place du badge Netlify */
 @media (max-width: 600px) and (max-height: 700px) {
   .ecran { gap: 8px; overflow-y: auto; }
   .ecran .clavier, .ecran .roue-cadre { flex: none; }
+  .menu-jeux { flex: none; grid-auto-rows: 108px; gap: 8px; }
   .ecran .roue-cadre { width: 168px; }
   .roue-scene { gap: 8px; }
   .roue-scene .btn { min-height: 44px; padding: 6px 20px; }
@@ -200,7 +205,7 @@
   #pay-qr, .pay-attente { width: min(260px, 40dvh); height: min(260px, 40dvh); }
 }
 /* Cinq boutons à gauche du badge Netlify : les plus longs passent sur deux lignes */
-@media (min-width: 601px) and (max-width: 1300px) { .barre-jeux .btn { width: min-content; white-space: normal; } }
+@media (min-width: 601px) and (max-width: 1300px) { .barre-jeux .btn { width: min-content; white-space: normal; } #btn-emporter { min-width: 96px; } }
 @media (min-width: 601px) and (max-width: 1100px) {
   .barre-jeux { gap: 4px; padding-left: 8px; }
   .barre-jeux .btn { padding: 4px 5px; font-size: 0.73rem; }
