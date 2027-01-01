@@ -44,7 +44,7 @@ Le jeu compte 125 cartes : 43 Tendres, 42 Complices et 40 Audacieuses. 95 se jou
 |:-----------------|:------------------------------------|:----------------|
 | Avec son téléphone | Il scanne un QR code et paie sur la page SumUp. | SumUp |
 | Auprès de l'équipe | Le montant est envoyé au téléphone de l'équipe, qui l'ouvre dans l'application SumUp. | SumUp |
-| Réglé en caisse | L'équipe tape son code secret sur la borne. | L'équipe |
+| Réglé en caisse | L'équipe tape son code secret à 6 chiffres sur la borne. | L'équipe |
 
 # 5. L'envoi du montant au téléphone de l'équipe
 
@@ -101,9 +101,8 @@ La voix du Djinn est payante : elle est coupée par défaut.
 
 # 10. Ce qui reste à faire
 
-1. **Passer le code caisse à 6 chiffres**, comme convenu.
-2. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
-3. **Relier un lecteur SumUp Solo**, si la boutique en a besoin. Il n'est pas intégré aujourd'hui.
+1. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
+2. **Relier un lecteur SumUp Solo**, si la boutique en a besoin. Il n'est pas intégré aujourd'hui.
 
 **Deux décisions à prendre**
 

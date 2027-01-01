@@ -31,7 +31,7 @@
     <section data-vue="porte" class="hidden">
       <form id="connexion">
         <label for="code">Code caisse de l'équipe</label>
-        <input id="code" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" required />
+        <input id="code" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="Le code compte 6 chiffres" autocomplete="off" required />
         <button type="submit" class="btn">Connecter ce téléphone</button>
         <p id="erreur" role="alert"></p>
       </form>

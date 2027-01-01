@@ -1,18 +1,19 @@
 import { inscrireEssai } from "./essais.mjs";
 import { memeTexte } from "./jetons.mjs";
 
+const SIX_CHIFFRES = /^[0-9]{6}$/;
 const refus = (statut, error, suite) => Response.json({ error, ...suite }, { status: statut });
 
 /* Le code de l'équipe, ou « » s'il est désactivé ou mal formé dans Supabase. */
 export function codeAttendu(reglages) {
   const attendu = String(reglages.code_caisse ?? "").trim();
-  return reglages.code_caisse_actif === true && /^\d{4,8}$/.test(attendu) ? attendu : "";
+  return reglages.code_caisse_actif === true && SIX_CHIFFRES.test(attendu) ? attendu : "";
 }
 
 /* Vérifie le code saisi. Renvoie la réponse de refus, ou null si le code est bon. */
 export async function refusDuCode(saisi, reglages, context) {
   const code = String(saisi ?? "").trim();
-  if (!/^\d{4,8}$/.test(code)) return refus(400, "Code illisible.");
+  if (!SIX_CHIFFRES.test(code)) return refus(400, "Le code compte 6 chiffres.");
   const attendu = codeAttendu(reglages);
   if (!attendu) return refus(403, "Le code caisse est désactivé.");
 

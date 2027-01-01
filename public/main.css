@@ -1,5 +1,5 @@
 @font-face { font-family: "Lora"; src: url("/fonts/lora.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-:root { --gold: #f5c542; --clair: #ffe082; --ink: #140c24; --muted: #cbd5e1; --serif: "Lora", Georgia, serif; }
+:root { --gold: #f5c542; --clair: #ffe082; --ink: #140c24; --muted: #cbd5e1; --nuit: #150e26; --ivoire: #f8f4e8; --serif: "Lora", Georgia, serif; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 .hidden { display: none !important; }
 body { display: flex; flex-direction: column; min-height: 100dvh; background: radial-gradient(circle at 50% 0, #2c1a55, #0b0714 70%) fixed #0b0714; color: #f8fafc; font: 1rem/1.5 system-ui, sans-serif; }
@@ -30,15 +30,15 @@ nav button, .niveaux button { flex: 1; min-height: 46px; padding: 6px; border: 1
 .jouee { aspect-ratio: auto; background: rgba(31, 21, 56, 0.6); border-color: rgba(245, 197, 66, 0.3); }
 .vide { margin: auto; max-width: 20rem; text-align: center; color: var(--muted); }
 #btn-tirer { margin-top: auto; }
-dialog { width: min(92vw, 420px); max-height: 88dvh; margin: auto; padding: 24px 22px; border: 3px solid var(--gold); border-radius: 22px; background: radial-gradient(ellipse at 50% 38%, #fffaf6, #f8ebf3 46%, #e4d5f2); color: var(--ink); text-align: center; }
+dialog { width: min(92vw, 420px); max-height: 88dvh; margin: auto; padding: 24px 22px; border: 1.5px solid var(--gold); border-radius: 22px; background: var(--nuit); box-shadow: inset 0 0 0 5px var(--nuit), inset 0 0 0 6px var(--gold); color: var(--ivoire); text-align: center; } /* double filet doré, comme sur la borne */
 dialog[open] { display: flex; flex-direction: column; gap: 16px; animation: pose 0.3s ease-out; }
 @keyframes pose { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
 dialog::backdrop { background: rgba(8, 4, 20, 0.88); }
-.entete { font-size: 0.92rem; font-weight: 650; color: #7a4a06; }
+.entete { align-self: center; padding: 6px 16px; border: 1px solid rgba(245, 197, 66, 0.35); border-radius: 999px; background: rgba(245, 197, 66, 0.1); font-size: 0.92rem; font-weight: 650; color: var(--clair); }
 .texte { padding: 10px 0; font: 500 1.35rem/1.42 var(--serif); }
-.chrono { min-height: 50px; border: none; border-radius: 12px; background: var(--ink); color: var(--clair); font-weight: 650; font-variant-numeric: tabular-nums; }
-.boutique { font-size: 0.86rem; color: #5b4a78; }
-.lien { min-height: 44px; border: none; background: none; color: #4a3768; text-decoration: underline; text-underline-offset: 4px; }
+.chrono { min-height: 50px; border: 1px solid var(--gold); border-radius: 12px; background: rgba(245, 197, 66, 0.14); color: var(--clair); font-weight: 650; font-variant-numeric: tabular-nums; }
+.boutique { font-size: 0.86rem; color: var(--muted); }
+.lien { min-height: 44px; border: none; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
 footer { padding: 10px 16px max(74px, calc(env(safe-area-inset-bottom) + 64px)); text-align: center; } /* en bas : place du badge Netlify */
 footer a { display: inline-flex; align-items: center; gap: 8px; color: #d9c58f; font: 500 0.8rem var(--serif); text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .dos, dialog[open] { animation: none; } }
