@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { boutique, cartesSoiree, cartesSoireeAppoint } from "../lib/cartes.mjs";
-import { signer, verifier } from "../lib/jetons.mjs";
+import { signerJusque, verifier } from "../lib/jetons.mjs";
 
 const PAR_MAIN = 5;
 const HEURES = 24;
@@ -34,15 +34,19 @@ export function distribuer(cartes, joueurs, deja) {
 /* Donne une main signée par joueur. Les textes restent ici : la borne ne reçoit que des numéros de cartes. */
 export default async (req) => {
   const demande = await req.json().catch(() => null);
-  if (!verifier(demande?.jeton, "u")) return Response.json({ error: "La borne n'est pas déverrouillée." }, { status: 403 });
+  /* « u » : la borne déverrouillée ; « d » : un téléphone qui a le jeu complet, pour rejouer chez soi */
+  const acces = verifier(demande?.jeton, "ud");
+  if (!acces) return Response.json({ error: "L'accès aux jeux n'est pas ouvert, ou il est terminé." }, { status: 403 });
   const { joueurs } = demande;
   if (!Number.isInteger(joueurs) || joueurs < 3 || joueurs > 6) return Response.json({ error: "De 3 à 6 joueurs." }, { status: 400 });
   const deja = Array.isArray(demande.deja) ? demande.deja.filter(Number.isInteger).slice(0, 500) : [];
 
   try {
+    /* Une main donnée par un téléphone s'éteint avec son accès : distribuer ne prolonge jamais les 24 heures payées */
+    const echeance = acces.type === "d" ? acces.fin / 1000 : Math.floor(Date.now() / 1000) + HEURES * 3600;
     const mains = distribuer((await boutique()).cartes, joueurs, deja);
     return Response.json({
-      mains: mains.map((main) => signer("s", HEURES, main.map((c) => c.id).join("-"))),
+      mains: mains.map((main) => signerJusque("s", echeance, main.map((c) => c.id).join("-"))),
       distribuees: [...new Set([...deja, ...mains.flat().map((c) => c.id)])]
     });
   } catch (err) {

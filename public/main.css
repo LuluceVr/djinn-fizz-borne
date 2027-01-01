@@ -23,22 +23,30 @@ nav, .niveaux { display: flex; gap: 8px; }
 nav button, .niveaux button { flex: 1; min-height: 46px; padding: 6px; border: 1px solid rgba(245, 197, 66, 0.35); border-radius: 12px; background: rgba(31, 21, 56, 0.8); color: var(--muted); font-weight: 600; }
 [aria-pressed="true"] { border-color: var(--gold) !important; color: var(--clair) !important; background: rgba(245, 197, 66, 0.16) !important; }
 .pile { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.dos { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; aspect-ratio: 3 / 4; padding: 14px 8px; border: 2px solid var(--gold); border-radius: 16px; background: url("/images/astrolabe.svg") center 36% / 74% no-repeat, radial-gradient(circle, #3b1f70, #170d33); text-align: center; animation: arrive 0.45s ease-out both; animation-delay: calc(var(--i) * 70ms); }
+.pile button { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.dos { position: relative; justify-content: flex-end; aspect-ratio: 7 / 12; padding: 0 8px 12%; border: none; border-radius: 10px; container-type: inline-size; animation: arrive 0.45s ease-out both; animation-delay: calc(var(--i) * 70ms); }
 @keyframes arrive { from { opacity: 0; transform: translateY(30px) rotate(6deg); } }
-.dos strong { font: 600 1.05rem var(--serif); color: var(--clair); }
-.dos small { font-size: 0.82rem; color: var(--muted); }
-.jouee { aspect-ratio: auto; background: rgba(31, 21, 56, 0.6); border-color: rgba(245, 197, 66, 0.3); }
+.dos strong, .jouee strong { font: 600 1.02rem/1.2 var(--serif); color: #fff0bc; }
+.pile small { font-size: 0.82rem; line-height: 1.35; color: var(--muted); }
+.jouee { padding: 14px 10px; border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 14px; background: rgba(31, 21, 56, 0.6); }
 .vide { margin: auto; max-width: 20rem; text-align: center; color: var(--muted); }
 #btn-tirer { margin-top: auto; }
-dialog { width: min(92vw, 420px); max-height: 88dvh; margin: auto; padding: 24px 22px; border: 1.5px solid var(--gold); border-radius: 22px; background: var(--nuit); box-shadow: inset 0 0 0 5px var(--nuit), inset 0 0 0 6px var(--gold); color: var(--ivoire); text-align: center; } /* double filet doré, comme sur la borne */
-dialog[open] { display: flex; flex-direction: column; gap: 16px; animation: pose 0.3s ease-out; }
+.suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.prolonger { padding: 10px 14px; border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 12px; font-size: 0.92rem; text-align: center; color: #fff0bc; }
+.discret { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 18px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; font-weight: 600; text-decoration: none; }
+dialog { width: min(92vw, 420px); max-height: 92dvh; margin: auto; padding: 24px 22px; border: 1.5px solid #d4af37; border-radius: 22px; background: var(--nuit); box-shadow: inset 0 0 0 5px var(--nuit), inset 0 0 0 6px #d4af37; color: var(--ivoire); text-align: center; } /* double filet doré */
+dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 16px; animation: pose 0.3s ease-out; }
 @keyframes pose { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
-dialog::backdrop { background: rgba(8, 4, 20, 0.88); }
-.entete { align-self: center; padding: 6px 16px; border: 1px solid rgba(245, 197, 66, 0.35); border-radius: 999px; background: rgba(245, 197, 66, 0.1); font-size: 0.92rem; font-weight: 650; color: var(--clair); }
-.texte { padding: 10px 0; font: 500 1.35rem/1.42 var(--serif); }
-.chrono { min-height: 50px; border: 1px solid var(--gold); border-radius: 12px; background: rgba(245, 197, 66, 0.14); color: var(--clair); font-weight: 650; font-variant-numeric: tabular-nums; }
-.boutique { font-size: 0.86rem; color: var(--muted); }
-.lien { min-height: 44px; border: none; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+dialog::backdrop { background: rgba(8, 4, 20, 0.94); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* La carte occupe tout l'écran du téléphone */
+.carte-ouverte { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); border: none; border-radius: 0; background: none; box-shadow: none; }
+.carte-ouverte[open] { gap: 12px; }
+.carte-ouverte .actions { flex-wrap: nowrap; }
+.carte-ouverte .prolonger { padding: 8px 12px; font-size: 0.88rem; }
+.joueurs { display: flex; gap: 10px; }
+.joueurs button { width: 56px; height: 56px; border: 1px solid rgba(212, 175, 55, 0.5); border-radius: 14px; background: none; font: 600 1.3rem var(--serif); }
+#soiree-qr { width: min(280px, 46dvh); height: min(280px, 46dvh); border-radius: 10px; }
 footer { padding: 10px 16px max(74px, calc(env(safe-area-inset-bottom) + 64px)); text-align: center; } /* en bas : place du badge Netlify */
 footer a { display: inline-flex; align-items: center; gap: 8px; color: #d9c58f; font: 500 0.8rem var(--serif); text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .dos, dialog[open] { animation: none; } }

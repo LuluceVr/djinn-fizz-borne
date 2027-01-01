@@ -5,9 +5,28 @@ const Jeux = (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const COPIE = "djinn_fizz_essai_v1"; /* cartes d'essai gardées pour les coupures de réseau */
-  const NIVEAUX = { Tendre: "ico-tendre", Complice: "ico-complice", Audacieux: "ico-audacieux" };
-  const SENS = { Toucher: "Toucher", Ouie: "Ouïe", Vue: "Vue", Odorat: "Odorat", Gout: "Goût" };
-  const TYPES = { Verite: "Vérité", Action: "Action" };
+  const NIVEAUX = { Tendre: "niveau-tendre", Complice: "niveau-complice", Audacieux: "niveau-audacieux" };
+  const { icone } = Grimoire;
+
+  /* Coffret et mode d'emploi de chaque jeu */
+  const JEUX = {
+    roue: {
+      nom: "La Roue des Désirs", joueurs: "À deux", icone: "ico-roue", accroche: "Laissez l'astrolabe choisir, du tendre au complice.",
+      regles: ["Tournez la roue : elle choisit l'intensité de la carte.", "Défi relevé : une étoile. Trois étoiles ouvrent le palier suivant.", "Une carte ne vous tente pas ? Passez, sans rien perdre."]
+    },
+    duel: {
+      nom: "Action ou Vérité", joueurs: "À deux", icone: "ico-duel", accroche: "Lune contre Soleil : qui osera le plus ?",
+      regles: ["Chacun son tour, choisissez Action ou Vérité.", "Chaque carte jouée rapporte un point. Esquiver une Vérité impose une Action.", "Un joker chacun permet de passer son tour. Une Action peut toujours être refusée."]
+    },
+    sens: {
+      nom: "Le Défi des 5 Sens", joueurs: "À deux", icone: "ico-toucher", accroche: "Toucher, ouïe, vue, odorat, goût : lequel réveiller d'abord ?",
+      regles: ["Choisissez le sens à éveiller.", "Actions et Vérités alternent pour chaque sens.", "Une carte ne vous tente pas ? Passez et changez de sens."]
+    },
+    soiree: {
+      nom: "Soirée à plusieurs", joueurs: "De 3 à 6 personnes", icone: "ico-soiree", accroche: "Des cartes secrètes sur le téléphone de chacun.",
+      regles: ["Entrez les prénoms, puis chacun scanne son QR code.", "Chacun reçoit 5 cartes secrètes sur son téléphone.", "À tour de rôle, jouez une carte puis défaussez-la. Toute carte peut être refusée."]
+    }
+  };
 
   /* ================= RÉACTIONS DU DJINN ================= */
   const REACTIONS = {
@@ -21,6 +40,7 @@ const Jeux = (() => {
     palier: ["emerveille", ["Trois étoiles ! La roue s'échauffe d'un cran.", "Vous voilà complices. Je monte la température."]],
     voile: ["clindoeil", ["Oh non, juste au moment où ça devenait croustillant…", "Je parie que vous n'oserez pas voir la carte suivante !", "Mes meilleures cartes rougissent encore dans la lampe.", "C'était l'entrée. Le plat, lui, est brûlant."]],
     debloque: ["emerveille", ["Sésame, ouvre-toi ! Toutes les cartes sont à vous.", "La lampe est grande ouverte. Servez-vous !"]],
+    rejouer: ["emerveille", ["Cartes mélangées, compteurs à zéro. On recommence !", "Nouvelle partie ! Je fais comme si je n'avais rien vu."]],
     soiree: ["clindoeil", ["Chacun ses secrets, et que personne ne triche !", "J'adore les groupes : les regards en disent long."]]
   };
   const derniere = {};
@@ -44,21 +64,30 @@ const Jeux = (() => {
   let ecran = "menu";
   let jeuEnCours = null;
   let apresPaiement = null;
+  let ouverts = new Set(); /* coffrets déjà ouverts par ce client */
   let session = 0; /* change au client suivant : une réponse tardive du serveur est ignorée */
   let roue, duel, sens, soiree;
   let paiement = null; /* en cours, par QR code ou auprès de l'équipe : { suivi, fin, depuis } */
 
+  /* Tirage et scores seulement : ni l'accès payé, ni le nombre de cartes offertes déjà jouées */
+  function partieNeuve() {
+    vues = new Set();
+    roue = { palier: 0, etoiles: 0, angle: roue?.angle || 0, tourne: false };
+    duel = { tour: 0, points: [0, 0], jokers: [true, true] };
+    sens = {};
+  }
+  function soireeNeuve(noms = ["", "", ""]) {
+    soiree = { noms, actif: 0, mains: [], etats: [], rang: 0, distribuees: [], enCours: false };
+  }
   function remettreAZero() {
     renoncer(); /* un QR code oublié ne doit plus encaisser */
     session++;
     jeton = telephone = apresPaiement = jeuEnCours = null;
-    vues = new Set();
+    ouverts = new Set();
     tirees = 0;
     cartes = reglages?.cartes || [];
-    roue = { palier: 0, etoiles: 0, angle: 0, tourne: false };
-    duel = { tour: 0, points: [0, 0], jokers: [true, true] };
-    sens = {};
-    soiree = { noms: ["", "", ""], actif: 0, mains: [], etats: [], rang: 0, distribuees: [], enCours: false };
+    partieNeuve();
+    soireeNeuve();
   }
   remettreAZero();
 
@@ -90,7 +119,7 @@ const Jeux = (() => {
   const euros = (n) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
   function rafraichir() {
-    const essai = !illimite() && ["menu", "roue", "duel", "sens"].includes(ecran) && !!reglages;
+    const essai = !illimite() && ["menu", "coffret", "roue", "duel", "sens"].includes(ecran) && !!reglages;
     $("bandeau").classList.toggle("hidden", !essai);
     if (essai) {
       const n = restantes();
@@ -111,12 +140,15 @@ const Jeux = (() => {
     }
     $("btn-emporter").classList.toggle("hidden", !telephone);
     $("btn-menu-jeux").classList.toggle("hidden", !majeur || ecran === "menu");
+    $("btn-regles").classList.toggle("hidden", !majeur || ["menu", "coffret"].includes(ecran));
+    $("btn-rejouer").classList.toggle("hidden", !majeur || !["roue", "duel", "sens", "carte", "qr", "bal"].includes(ecran));
   }
 
   /* ================= ÉCRANS ================= */
   function montrer(nom) {
     ecran = nom;
     arreterChrono();
+    interrompreCoffret();
     $("voile").classList.add("hidden");
     document.querySelectorAll("[data-ecran]").forEach((e) => {
       e.classList.toggle("hidden", e.dataset.ecran !== nom);
@@ -138,12 +170,86 @@ const Jeux = (() => {
       return;
     }
     jeuEnCours = jeu;
-    if (jeu === "soiree") {
+    if (ouverts.has(jeu)) return entrer();
+    peindreCoffret();
+    montrer("coffret");
+  }
+
+  function entrer() {
+    if (jeuEnCours === "soiree") {
       if (!illimite()) return tirerLeVoile("soiree");
+      ouverts.add("soiree");
       return montrer(soiree.mains.length ? "bal" : "noms");
     }
-    montrer(jeu);
+    ouverts.add(jeuEnCours);
+    montrer(jeuEnCours);
   }
+
+  /* ================= COFFRET ================= */
+  const OUVERTURE_MS = 850; /* même durée que « coffret-… » dans jeux.css */
+  let ouverture = null;
+  function interrompreCoffret() {
+    clearTimeout(ouverture);
+    ouverture = null;
+    $("coffret").classList.remove("ouvre");
+  }
+
+  function peindreCoffret() {
+    const jeu = JEUX[jeuEnCours];
+    document.querySelectorAll(".coffret-face").forEach((face) => {
+      face.querySelector("use").setAttribute("href", `#${jeu.icone}`);
+      face.querySelector("strong").textContent = jeu.nom;
+    });
+    $("coffret-nom").textContent = jeu.nom;
+    $("coffret-accroche").textContent = jeu.accroche;
+    $("coffret-joueurs").textContent = jeu.joueurs;
+    const offertes = restantes();
+    $("coffret-prix").textContent = typo(illimite() ? "Votre accès est ouvert"
+      : jeuEnCours === "soiree" || !offertes ? `Les quatre jeux : ${euros(reglages.prix)}`
+        : `${offertes} carte${offertes > 1 ? "s" : ""} offerte${offertes > 1 ? "s" : ""}, puis les quatre jeux : ${euros(reglages.prix)}`);
+    peindreRegles($("coffret-regles"));
+  }
+  const peindreRegles = (liste) => liste.replaceChildren(...JEUX[jeuEnCours].regles.map((texte) => Object.assign(document.createElement("li"), { textContent: texte })));
+
+  function ouvrirCoffret() {
+    /* « coffretAnime: false » dans les réglages coupera l'animation, sans retirer l'écran */
+    const anime = reglages.coffretAnime !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (ouverture || !anime || (jeuEnCours === "soiree" && !illimite())) return entrer();
+    $("coffret").classList.add("ouvre");
+    Sons.jouer("cartes");
+    ouverture = setTimeout(entrer, OUVERTURE_MS);
+  }
+  $("coffret").addEventListener("click", ouvrirCoffret);
+  $("btn-ouvrir-coffret").addEventListener("click", ouvrirCoffret);
+  $("btn-coffret-retour").addEventListener("click", () => montrer("menu"));
+  /* Toucher n'importe où pendant l'ouverture mène aussitôt au jeu */
+  document.querySelector('[data-ecran="coffret"]').addEventListener("pointerdown", () => { if (ouverture) entrer(); });
+
+  /* ================= NOUVELLE PARTIE ET RÈGLES ================= */
+  const rejouer = $("rejouer-dialog");
+  $("btn-rejouer").addEventListener("click", () => {
+    $("rejouer-texte").textContent = jeuEnCours === "soiree"
+      ? "Toutes les cartes reviennent dans la pioche et les mains sont à redistribuer. Les prénoms restent."
+      : "Toutes les cartes reviennent dans la pioche. Scores, jokers et étoiles repartent à zéro.";
+    $("rejouer-acces").textContent = illimite() ? "Votre accès payé reste ouvert, avec la même échéance." : "Les cartes offertes déjà jouées restent comptées.";
+    rejouer.showModal();
+  });
+  $("rejouer-non").addEventListener("click", () => rejouer.close());
+  $("rejouer-oui").addEventListener("click", () => {
+    rejouer.close();
+    carte = null;
+    if (jeuEnCours === "soiree") soireeNeuve(soiree.noms);
+    else partieNeuve();
+    Sons.jouer("cartes");
+    reagir("rejouer");
+    montrer(jeuEnCours === "soiree" ? "noms" : jeuEnCours);
+  });
+  $("btn-regles").addEventListener("click", () => {
+    $("regles-titre").textContent = JEUX[jeuEnCours].nom;
+    peindreRegles($("regles-liste"));
+    $("regles-dialog").showModal();
+  });
+  $("regles-fermer").addEventListener("click", () => $("regles-dialog").close());
 
   /* ================= TIRAGE D'UNE CARTE ================= */
   let carte = null;
@@ -171,13 +277,6 @@ const Jeux = (() => {
     return true;
   }
 
-  const icone = (nom) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("aria-hidden", "true");
-    svg.append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "use")));
-    svg.firstChild.setAttribute("href", `#${nom}`);
-    return svg;
-  };
   function bouton(texte, action, principal = false) {
     const b = Object.assign(document.createElement("button"), { type: "button", className: principal ? "btn btn-primary" : "btn", textContent: texte });
     b.addEventListener("click", action);
@@ -185,14 +284,9 @@ const Jeux = (() => {
   }
 
   function peindreCarte(impose) {
-    $("carte-entete").replaceChildren(icone(NIVEAUX[carte.niveau]), `${impose ? "Action imposée" : TYPES[carte.type]} · ${SENS[carte.sens] || carte.sens}`);
-    $("carte-texte").textContent = typo(carte.texte);
+    Grimoire.recto($("carte-recto"), carte, impose ? "Action imposée" : "");
     $("carte-boutique").classList.add("hidden");
-    $("chrono").classList.toggle("hidden", !carte.duree);
-    $("chrono-reste").classList.add("hidden");
-    $("btn-chrono").classList.remove("hidden");
-    $("btn-chrono").textContent = `Lancer le chrono · ${carte.duree} s`;
-    $("chrono-barre").style.transform = "";
+    sablier.preparer(carte.duree);
 
     /* Les cartes s'éventent, puis celle du dessus se retourne */
     const scene = document.querySelector(".carte-scene");
@@ -217,35 +311,17 @@ const Jeux = (() => {
     return [bouton("Passer", () => finSens(false)), bouton(fait, () => finSens(true), true)];
   }
 
-  /* ================= CHRONO ================= */
-  let battement = null;
-  function arreterChrono() {
-    clearInterval(battement);
-    battement = null;
-  }
-  $("btn-chrono").addEventListener("click", () => {
-    const duree = carte.duree, fin = Date.now() + duree * 1000;
-    let affiche = duree;
-    $("btn-chrono").classList.add("hidden");
-    $("chrono-reste").classList.remove("hidden", "presse");
-    $("chrono-reste").textContent = `${duree} s`;
-    reagir("chrono");
-    arreterChrono();
-    battement = setInterval(() => {
-      const reste = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
-      if (reste === affiche) return;
-      affiche = reste;
-      $("chrono-reste").textContent = `${reste} s`;
-      $("chrono-reste").classList.toggle("presse", reste <= 5);
-      $("chrono-barre").style.transform = `scaleX(${reste / duree})`;
-      if (reste > 0) return Sons.jouer("tic");
-      arreterChrono();
-      $("chrono-reste").textContent = "Gong !";
+  /* ================= SABLIER ================= */
+  const sablier = Grimoire.sablier($("btn-sablier"), {
+    depart: () => reagir("chrono"),
+    tic: () => Sons.jouer("tic"),
+    gong() {
       Sons.jouer("gong");
       eclater();
       reagir("gong");
-    }, 200);
+    }
   });
+  const arreterChrono = () => sablier.arreter();
 
   /* Éclair doré : le gong se voit aussi quand le son est coupé */
   function eclater() {
@@ -256,14 +332,21 @@ const Jeux = (() => {
 
   /* ================= 1. LA ROUE DES DÉSIRS ================= */
   const ORDRE = ["Tendre", "Complice", "Audacieux"];
-  const PARTS = 9;
-  const PART = 360 / PARTS;
+  const PART = 360 / ORDRE.length;
   {
+    /* Astrolabe de la maquette : trois secteurs, couronne graduée. Le moyeu, lui, ne tourne pas. */
     const point = (r, deg) => `${(r * Math.sin(deg * Math.PI / 180)).toFixed(2)} ${(-r * Math.cos(deg * Math.PI / 180)).toFixed(2)}`;
-    $("roue").innerHTML = Array.from({ length: PARTS }, (_, i) => {
-      const niveau = ORDRE[i % 3];
-      return `<g data-niveau="${niveau}" transform="rotate(${i * PART})"><path d="M0 0L${point(94, -PART / 2)}A94 94 0 0 1 ${point(94, PART / 2)}Z"/><use href="#${NIVEAUX[niveau]}" x="-13" y="-79" width="26" height="26"/></g>`;
-    }).join("") + `<circle r="15"/>`;
+    const mots = { Tendre: "douceur et étoiles", Complice: "audace et lune", Audacieux: "sur téléphone" };
+    $("roue").innerHTML = `<circle class="fond" r="98"/><circle class="pointille" r="93.500"/><path class="grades" d="${Array.from({ length: 72 }, (_, i) => `M${point(90, i * 5)}L${point(i % 6 ? 87 : 84, i * 5)}`).join("")}"/>`
+      + ORDRE.map((niveau, i) => `<g data-niveau="${niveau}" transform="rotate(${i * PART})"><path d="M0 0L${point(80, -PART / 2)}A80 80 0 0 1 ${point(80, PART / 2)}Z"/><use href="/images/grimoire.svg#${NIVEAUX[niveau]}" x="-9" y="-75" width="18" height="18"/><text y="-44">${niveau.toUpperCase()}</text><text class="mot" y="-35">${mots[niveau]}</text></g>`).join("")
+      + `<circle class="trait" r="80"/><circle class="trait fin" r="74"/><circle class="pointille" r="64"/>`;
+  }
+
+  function etoileDe() {
+    const svg = icone("");
+    svg.setAttribute("viewBox", "0 0 48 48");
+    svg.firstChild.setAttribute("href", "#ico-etoile");
+    return svg;
   }
 
   function peindreRoue() {
@@ -275,7 +358,7 @@ const Jeux = (() => {
       const detail = document.createElement("small");
       if (i === 2) detail.textContent = "Sur téléphone";
       else for (let e = 0; e < 3; e++) {
-        const etoile = icone("ico-etoile");
+        const etoile = etoileDe();
         etoile.classList.toggle("pleine", i < roue.palier || (i === roue.palier && e < roue.etoiles));
         detail.append(etoile);
       }
@@ -288,8 +371,7 @@ const Jeux = (() => {
     if (roue.tourne) return;
     if (!illimite() && restantes() === 0) return tirerLeVoile();
     const niveau = roue.palier === 0 || Math.random() < 1 / 3 ? "Tendre" : "Complice";
-    const part = ORDRE.indexOf(niveau) + 3 * Math.floor(Math.random() * 3);
-    const visee = -part * PART + (Math.random() - 0.5) * PART * 0.6;
+    const visee = -ORDRE.indexOf(niveau) * PART + (Math.random() - 0.5) * PART * 0.6;
     const tours = Math.ceil((roue.angle - visee) / 360) + 4;
     roue.angle = visee + tours * 360;
     roue.tourne = true;
@@ -301,7 +383,7 @@ const Jeux = (() => {
     const s = session, encours = roue;
     setTimeout(() => {
       encours.tourne = false;
-      if (s !== session || ecran !== "roue" || currentPersona !== "jeux") return;
+      if (s !== session || encours !== roue || ecran !== "roue" || currentPersona !== "jeux") return;
       Sons.jouer("tintement");
       tirer((c) => c.niveau === niveau);
     }, duree + 250);
@@ -361,7 +443,8 @@ const Jeux = (() => {
     arreterChrono();
     reagir(releve ? "reussi" : "refus");
     if (!releve || !carte.boutique) return montrer("sens");
-    $("chrono").classList.add("hidden");
+    sablier.preparer(0);
+    $("carte-recto").dataset.pied = "";
     $("carte-boutique").textContent = `Pour prolonger, en boutique : ${carte.boutique}`;
     $("carte-boutique").classList.remove("hidden");
     $("carte-actions").replaceChildren(bouton("Choisir un autre sens", () => montrer("sens"), true));
@@ -421,7 +504,7 @@ const Jeux = (() => {
         body: JSON.stringify({ jeton, joueurs: partie.noms.length, deja: partie.distribuees })
       });
       const data = await res.json();
-      if (s !== session) return;
+      if (s !== session || partie !== soiree) return; /* « Nouvelle partie » pendant la distribution */
       if (res.status === 403) return expirer();
       if (!res.ok) throw new Error(data.error);
       partie.mains = data.mains;
@@ -433,7 +516,7 @@ const Jeux = (() => {
       reagir("soiree");
       if (ecran === "noms" || ecran === "bal") montrerMain(0);
     } catch (err) {
-      if (s !== session) return;
+      if (s !== session || partie !== soiree) return;
       console.error("Distribution :", err.message);
       speakText("Mes cartes se sont mélangées en route. Réessayez dans un instant.");
     } finally {
@@ -684,6 +767,7 @@ const Jeux = (() => {
     reagir("debloque");
     if (apresPaiement === "soiree") {
       jeuEnCours = "soiree";
+      ouverts.add("soiree");
       montrer("noms");
     } else {
       montrer(["roue", "duel", "sens"].includes(jeuEnCours) ? jeuEnCours : "menu");
@@ -721,7 +805,6 @@ const Jeux = (() => {
   function ambiance(oui) {
     Sons.activer(oui);
     $("btn-ambiance").setAttribute("aria-checked", String(oui));
-    $("btn-ambiance").querySelector("span").textContent = `Ambiance : ${oui ? "oui" : "non"}`;
     if (oui) Sons.jouer("tintement");
   }
   $("btn-ambiance").addEventListener("click", () => ambiance(!Sons.actif));
@@ -740,14 +823,14 @@ const Jeux = (() => {
     },
     quitter() {
       arreterChrono();
+      interrompreCoffret();
       if (ecran === "carte") montrer(jeuEnCours);
     },
     reinitialiser() {
       remettreAZero();
       ambiance(false);
       carte = null;
-      $("carte-texte").textContent = "";
-      $("carte-entete").textContent = "";
+      $("carte-recto").replaceChildren();
       montrer("menu");
     }
   };

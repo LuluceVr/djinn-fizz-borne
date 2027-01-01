@@ -1,0 +1,94 @@
+/* Carte « Grimoire céleste » et sablier, communs à la borne et au téléphone (styles : carte.css). */
+const Grimoire = (() => {
+  "use strict";
+  const SENS = { Toucher: "Toucher", Ouie: "Ouïe", Vue: "Vue", Odorat: "Odorat", Gout: "Goût" };
+  const TYPES = { Verite: "Vérité", Action: "Action" };
+  const element = (balise, classe, texte = "") => Object.assign(document.createElement(balise), { className: classe, textContent: texte });
+
+  /* « niveau-tendre », « sens-toucher »… : dessins de images/grimoire.svg, à la couleur du texte */
+  function icone(nom) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("viewBox", "0 0 64 64");
+    use.setAttribute("href", `/images/grimoire.svg#${nom}`);
+    svg.append(use);
+    return svg;
+  }
+
+  function recto(face, carte, titre = "") {
+    const { length } = carte.texte;
+    face.dataset.niveau = carte.niveau;
+    face.dataset.longueur = length <= 80 ? "court" : length <= 120 ? "moyen" : "long";
+    face.toggleAttribute("data-pied", carte.duree > 0); /* place du sablier sur téléphone */
+    const rang = element("p", "recto-rang");
+    rang.append(element("span", "", carte.niveau), element("span", "", titre || TYPES[carte.type]));
+    const medaillon = element("div", "recto-medaillon");
+    medaillon.append(icone(`sens-${carte.sens.toLowerCase()}`));
+    face.replaceChildren(rang, medaillon, element("p", "recto-sens", SENS[carte.sens] || carte.sens),
+      element("p", "recto-texte", carte.texte.replace(/ ([!?:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0")));
+    if (carte.duree) face.append(element("p", "recto-duree", `${carte.duree} secondes`));
+    face.scrollTop = 0;
+  }
+
+  /* ================= SABLIER ================= */
+  const VERRE = "M19 14H61C61 40 43 49 43 60C43 71 61 80 61 106H19C19 80 37 71 37 60C37 49 19 40 19 14Z";
+  const DESSIN = `<svg viewBox="0 0 80 120" aria-hidden="true"><defs>
+    <clipPath id="sablier-haut"><path d="M20 15H60C60 40 42 49 42 60H38C38 49 20 40 20 15Z"/></clipPath>
+    <clipPath id="sablier-bas"><path d="M20 105H60C60 80 42 71 42 60H38C38 71 20 80 20 105Z"/></clipPath></defs>
+    <g clip-path="url(#sablier-haut)"><rect class="sable haut" x="18" y="15" width="44" height="46"/></g>
+    <g clip-path="url(#sablier-bas)"><path class="filet" d="M40 54V106"/><rect class="sable bas" x="18" y="60" width="44" height="46"/></g>
+    <path class="verre" d="${VERRE}"/><path class="metal" d="M12 6a3 3 0 0 1 3-3h50a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3ZM12 109a3 3 0 0 1 3-3h50a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3ZM14 14h2.500v92H14ZM63.500 14H66v92h-2.500Z"/></svg>`;
+
+  /* Le temps vient de l'horloge, pas de l'animation : un écran qui ralentit n'allonge pas la durée. */
+  function sablier(bouton, { depart = () => {}, tic = () => {}, gong = () => {} } = {}) {
+    let duree = 0, battement = null;
+    const chiffres = element("strong", ""), consigne = element("small", ""), textes = element("span", "");
+    textes.append(chiffres, consigne);
+    bouton.innerHTML = DESSIN;
+    bouton.append(textes);
+
+    function poser(etat, grand, petit) {
+      bouton.dataset.etat = etat;
+      bouton.classList.remove("presse");
+      chiffres.textContent = grand;
+      consigne.textContent = petit;
+    }
+    function arreter() {
+      clearInterval(battement);
+      battement = null;
+    }
+    bouton.addEventListener("click", () => {
+      if (battement || !duree) return;
+      const fin = Date.now() + duree * 1000;
+      let affiche = duree;
+      const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      bouton.style.setProperty("--duree", `${duree}s`);
+      bouton.style.setProperty("--pas", calme ? 6 : duree * 6);
+      poser("coule", `${duree}\u202fs`, "");
+      depart();
+      battement = setInterval(() => {
+        const reste = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+        if (reste === affiche) return;
+        affiche = reste;
+        chiffres.textContent = `${reste}\u202fs`;
+        bouton.classList.toggle("presse", reste <= 5);
+        if (reste) return tic();
+        arreter();
+        poser("fini", "Gong !", "Toucher pour recommencer");
+        gong();
+      }, 200);
+    });
+    return {
+      arreter,
+      preparer(secondes) { /* 0 : carte sans durée, pas de sablier */
+        arreter();
+        duree = secondes;
+        bouton.classList.toggle("hidden", !duree);
+        poser("pret", `${duree}\u202fs`, "Toucher pour lancer");
+      }
+    };
+  }
+
+  return { recto, icone, sablier };
+})();
