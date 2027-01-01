@@ -1,5 +1,8 @@
 import { boutique } from "../lib/cartes.mjs";
+import { formulesEnVente, jeuxOuverts, prix, tauxDe } from "../lib/catalogue.mjs";
+import { MODELES } from "../lib/couts.mjs";
 import { LANGUES, devinerLangue, langueValide } from "../lib/langues.mjs";
+import { chercherProduits, consigneProduits } from "../lib/produits.mjs";
 import { permis } from "../lib/quotas.mjs";
 import { completer } from "../lib/reglages.mjs";
 
@@ -61,8 +64,28 @@ Base de connaissances expertes à appliquer avec précision :
   voyant: `Tu es Djinn Astral, un voyant mystique, théâtral et espiègle dans un love-store chic.
 Règles strictes :
 - Réponds en 2 à 3 phrases courtes maximum.
-- Prédis une soirée romantique, sensuelle ou coquine pleine d'humour selon le signe astrologique du visiteur, en glissant subtilement une idée d'ambiance ou d'accessoire.`
+- Prédis une soirée romantique, sensuelle ou coquine pleine d'humour selon le signe astrologique du visiteur, en glissant subtilement une idée d'ambiance ou d'accessoire.`,
+
+  jeux: `Tu es Djinn Fizz, le génie farceur et chic qui mène les Jeux Coquins d'une boutique love-store, réservés aux adultes. Le client t'appelle pendant sa partie.
+Règles strictes :
+- Réponds en 1 à 3 phrases courtes : la partie continue à l'écran.
+- Explique les règles, aide à choisir un jeu ou une formule, encourage avec humour et classe, jamais vulgaire.
+- Rappelle au besoin que toute carte peut être refusée, et que chacun doit être d'accord.
+- N'invente ni carte, ni gage, ni prix, ni règle : tiens-t'en à la liste ci-dessous. Pour un paiement ou un souci technique, renvoie vers l'équipe.`
 };
+
+/* Jeux, règles et tarifs du moment : le Djinn renseigne sans rien inventer */
+function aideJeux(donnees, jeu) {
+  const jeux = jeuxOuverts(donnees), enCours = jeux.find((j) => j.id === jeu);
+  const euros = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
+  return `
+
+JEUX :
+${jeux.map((j) => `- ${j.titre} (${j.joueurs_min === j.joueurs_max ? j.joueurs_min : `${j.joueurs_min} à ${j.joueurs_max}`} joueurs${j.gratuit ? ", offert" : ""}) : ${j.regles.join(" ")}`).join("\n")}
+FORMULES :
+${formulesEnVente(donnees).map((f) => `- ${f.titre}, ${euros(prix(f, tauxDe(f, donnees.taux)).ttc)} TTC pour ${f.heures} h sur le téléphone : ${jeux.filter((j) => f.jeux.includes(j.id)).map((j) => j.titre).join(", ")}`).join("\n")}
+${enCours ? `Le client joue en ce moment à : ${enCours.titre}.` : "Le client n'a pas encore choisi de jeu."}`;
+}
 
 const POPPERS_TOPIC = /poppers?|amyl|propyl|pentyl|hexyl|butyl|\b(?:iso)?(?:am|prop|pent|hex|but)ilo\b/i;
 
@@ -84,12 +107,14 @@ const DERNIER_MOT = {
 export const rappelLangue = (langue, fixee) => (fixee ? DERNIER_MOT[langue]
   : `Reply entirely in the language of the user message just above: English message, English reply; deutsche Nachricht, deutsche Antwort; and so on. If its language is unclear, reply in ${LANGUES[langue]}.`);
 
-async function consignes(persona, langue, fixee) {
+async function consignes(persona, langue, fixee, { jeu, produits } = {}) {
   const base = SYSTEM_PROMPTS[persona] || SYSTEM_PROMPTS.animateur;
   const fin = consigneLangue(langue, fixee);
+  if (persona === "jeux") return base + await boutique().then((b) => aideJeux(b, jeu), () => "") + fin;
   if (persona !== "professeur") return base + fin;
   const guides = await boutique().then((b) => b.guides, () => []);
-  if (!guides.length) return base + fin;
+  const trouves = produits ? consigneProduits(produits) : "";
+  if (!guides.length) return base + trouves + fin;
   return `${base}
 
 GUIDES DE LA BOUTIQUE (documents de référence : utilise leurs connaissances, les règles ci-dessus restent prioritaires) :
@@ -98,8 +123,11 @@ ${guides.map((g) => `=== ${g.titre} (${g.theme}) ===\n${g.contenu}`).join("\n\n"
 
 RAPPELS PRIORITAIRES :
 - 2 à 4 phrases courtes. Tu n'as sous les yeux ni le catalogue ni les prix : ne cite jamais de marque, de prix ni de total, et invite à demander à l'équipe en boutique.
-- Au moindre mot sur les poppers, ajoute toujours : « ${POPPERS_WARNING} »${fin}`;
+- Au moindre mot sur les poppers, ajoute toujours : « ${POPPERS_WARNING} »${trouves}${fin}`;
 }
+
+/* Longueur des consignes les plus longues : sert à estimer le coût d'une question dans /admin */
+export const longueurConsignes = async () => (await consignes("professeur", "fr", true)).length;
 
 // Le modèle peut oublier la consigne du prompt : on garantit ici le rappel de sécurité.
 export function ensurePoppersWarning(persona, message, reply, langue) {
@@ -117,6 +145,7 @@ const SANS_REPONSE = {
 
 const VOICES = {
   animateur: "onyx",
+  jeux: "onyx",
   professeur: "echo",
   voyant: "fable"
 };
@@ -130,7 +159,7 @@ async function synthesizeSpeech(text, persona, apiKey) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "tts-1",
+        model: MODELES.voix,
         voice: VOICES[persona] || "onyx",
         input: text
       })
@@ -201,6 +230,9 @@ export default async (req, context) => {
     return Response.json({ error: "Trop de questions pour l'instant." }, { status: 429 });
   }
 
+  /* Produit précis demandé au Conseil Expert : catalogue de Personal Shopper, en lecture seule. null : pas de recherche. */
+  const produits = persona === "professeur" ? await chercherProduits(message, precedents) : null;
+
   try {
     const chatResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -209,9 +241,9 @@ export default async (req, context) => {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "openai/gpt-4o-mini",
+        model: MODELES.tchat,
         messages: [
-          { role: "system", content: await consignes(persona, langue, fixee) },
+          { role: "system", content: await consignes(persona, langue, fixee, { jeu: payload?.jeu, produits }) },
           ...history,
           { role: "user", content: message },
           { role: "system", content: rappelLangue(langue, fixee) }
@@ -229,12 +261,12 @@ export default async (req, context) => {
 
     const chatData = await chatResponse.json();
     const answer = chatData.choices?.[0]?.message?.content?.trim() || SANS_REPONSE[langue];
-    const reply = ensurePoppersWarning(persona, message, answer, langue);
+    const reply = ensurePoppersWarning(persona, [message, ...(produits || []).map((p) => p.nom)].join(" "), answer, langue);
     /* Au-delà de la limite, le Djinn continue de répondre par écrit */
     const parler = voiceRequested && openaiKey && await permis("voix", limites.voix_par_heure, context?.ip);
     const audioBase64 = parler ? await synthesizeSpeech(reply, persona, openaiKey) : null;
 
-    return Response.json({ reply, audioBase64 });
+    return Response.json({ reply, audioBase64, produits: produits || [] });
   } catch (err) {
     console.error("Tchat indisponible :", err.message);
     return Response.json({ error: "Le Djinn est momentanément indisponible." }, { status: 502 });

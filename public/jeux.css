@@ -21,6 +21,12 @@
 .sens-grille > :nth-child(4) { grid-column: 2 / span 2; }
 .jeux .chip-btn { min-height: 0; overflow: hidden; }
 .jeux .chip-btn svg { flex-shrink: 1; min-height: 34px; }
+.menu-jeux[data-nombre="six"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.menu-jeux[data-nombre="beaucoup"] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(140px, 1fr); overflow-y: auto; }
+.menu-jeux .chip-btn { position: relative; }
+.menu-accroche { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
+.menu-jeux .menu-joueurs { font-size: 0.82rem; color: #d9c58f; }
+.menu-jeux .offert { position: absolute; top: 8px; right: 8px; padding: 2px 10px; border-radius: 99px; background: var(--gold); color: var(--ink); font-size: 0.8rem; font-weight: 700; }
 .chip-btn .medaillon { width: auto; height: min(96px, 58%); aspect-ratio: 1; padding: 13px; border: 1px solid #f3d98b; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 55, 0.2), rgba(13, 10, 26, 0.5) 68%); box-shadow: inset 0 0 0 4px #151027, inset 0 0 0 5px rgba(212, 175, 55, 0.45); color: #f3d98b; }
 
 /* ================= COFFRET ================= */
@@ -43,8 +49,11 @@
 .coffret-fiche { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 340px; }
 .coffret-fiche h2 { font-size: 1.7rem; }
 .coffret-infos { display: flex; flex-direction: column; gap: 6px; list-style: none; color: #ffe082; font-weight: 650; }
-.regles { display: flex; flex-direction: column; gap: 8px; padding-left: 1.3em; color: var(--text-muted); line-height: 1.45; text-align: left; }
-.regles li::marker { color: #d4af37; font-weight: 700; }
+/* Règle du jeu : une vraie carte 7:12, son bouton juste dessous, rien à faire défiler */
+.carte-dialogue { max-width: none; max-height: none; padding: 0; border: none; border-radius: 0; background: none; overflow: visible; --largeur: min(88vw, 430px, (100dvh - 156px) * 7 / 12); }
+.carte-dialogue .carte-place { position: relative; inset: auto; margin: 0; animation: pose-carte 0.35s ease-out; }
+.carte-dialogue .btn { min-width: 160px; }
+@keyframes pose-carte { from { opacity: 0; transform: translateY(6%) scale(0.9); } }
 #rejouer-acces { color: var(--gold-light); font-weight: 650; }
 /* Ouverture : 850 ms en tout (OUVERTURE_MS dans jeux.js) */
 .ouvre .couvercle { animation: coffret-couvercle 0.42s ease-out both; }
@@ -56,7 +65,7 @@
 @keyframes coffret-carte { to { transform: translateY(-24%) rotate(var(--a)); } }
 
 /* ================= ROUE ================= */
-.paliers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex-shrink: 0; }
+.paliers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; flex-shrink: 0; }
 .paliers div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; background: rgba(14, 9, 32, 0.7); color: var(--text-muted); }
 .paliers .actuel { border-color: var(--gold); color: var(--gold-light); }
 .paliers .gagne { color: var(--gold-light); }
@@ -97,6 +106,22 @@
 .duel-scores b { flex: 1; font: 700 1.4rem var(--serif); }
 .duel-scores small { color: var(--text-muted); }
 
+/* ================= PIOCHE LIBRE ================= */
+.ambiances, .formules, .choix-acces { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex-shrink: 0; }
+.ambiances .btn svg { width: 24px; height: 24px; }
+:is(.ambiances, .formules, .choix-acces) [aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(245, 197, 66, 0.16); color: var(--gold-light); }
+.pioche-scene { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; flex: 1; min-height: 0; container-type: size; }
+.pioche-tas { position: relative; flex-shrink: 0; height: min(70cqh, 400px); aspect-ratio: 7 / 12; border: none; background: none; container-type: inline-size; }
+.pioche-tas .verso { position: absolute; inset: 0; box-shadow: 0 2cqw 6cqw rgba(3, 1, 10, 0.6); }
+.pioche-tas .verso:nth-child(1) { transform: rotate(-7deg); }
+.pioche-tas .verso:nth-child(2) { transform: rotate(5deg); }
+.pioche-tas:active .verso:nth-child(3) { transform: translateY(-3%); }
+.pioche-scene .btn { min-height: 56px; padding: 12px 28px; font-size: 1.08rem; }
+
+/* ================= DJINN EN PLEINE PARTIE ================= */
+.appel-djinn { padding: 3px !important; min-width: 0 !important; width: 52px !important; height: 52px; border-radius: 50% !important; border-color: var(--border-gold); }
+.appel-djinn img { display: block; width: 42px; height: 42px; border-radius: 50%; }
+
 /* ================= CARTE (dessin et sablier : carte.css) ================= */
 .carte-boutique { max-width: 220px; padding: 12px; border: 1px solid var(--border-gold); border-radius: 12px; background: rgba(14, 9, 32, 0.85); font-size: 0.95rem; line-height: 1.4; text-align: center; color: #fff0bc; }
 .eventail { inset: 4% 8%; opacity: 0; transform-origin: 50% 110%; }
@@ -135,14 +160,26 @@
 [data-ecran="bal"] h2 { font-size: 1.8rem; }
 
 /* ================= VOILE ================= */
-.voile { position: absolute; inset: -16px -20px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: rgba(11, 7, 20, 0.96); text-align: center; animation: tombe 0.5s ease-out; }
+.voile { position: absolute; inset: -16px -20px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 20px; overflow-y: auto; background: rgba(11, 7, 20, 0.96); text-align: center; animation: tombe 0.5s ease-out; }
 @keyframes tombe { from { opacity: 0; } }
+.voile > * { flex-shrink: 0; }
 .voile h2 { font-size: 1.5rem; }
 .voile ul { display: flex; flex-direction: column; gap: 12px; max-width: 30rem; list-style: none; text-align: left; line-height: 1.4; }
 .voile li { display: flex; align-items: center; gap: 12px; }
 .voile .ico { width: 34px; height: 34px; stroke: url(#trait-or); stroke-width: 2; }
 .voile-prix { display: flex; align-items: center; gap: 14px; max-width: 30rem; text-align: left; line-height: 1.4; }
 .voile-prix strong { font: 700 2.3rem/1 var(--serif); color: var(--gold-light); white-space: nowrap; }
+.formules .btn { flex-direction: column; gap: 1px; min-width: 130px; padding: 7px 16px; border-radius: 14px; font-size: 0.94rem; line-height: 1.25; }
+.formules b { font: 700 1.15rem/1.2 var(--serif); color: var(--gold-light); }
+#btn-caisse { flex-basis: 100%; }
+/* Trois formules ou plus : le prix se lit déjà sur la formule choisie, et tout tient sans défiler */
+.nombreux { gap: 12px; }
+.nombreux .formules { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); width: 100%; max-width: 42rem; }
+.nombreux .formules .btn { min-width: 0; padding: 7px 8px; }
+.nombreux .voile-prix strong { display: none; }
+.nombreux ul { gap: 7px; max-width: 42rem; }
+.nombreux #btn-caisse { flex-basis: auto; }
+.nombreux .ico { width: 26px; height: 26px; }
 .discret { min-height: 44px; padding: 8px 16px; border: none; background: none; color: #a99bc4; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 4px; }
 
 .caisse-points { min-height: 1.4em; font-size: 1.5rem; letter-spacing: 0.3em; color: var(--gold-light); }
@@ -150,11 +187,17 @@
 .pave .btn { min-height: 54px; font-size: 1.3rem; }
 #tel-qr, #pay-qr, .pay-attente { width: min(320px, 50dvh); height: min(320px, 50dvh); border-radius: 10px; }
 .pay-attente { display: flex; align-items: center; justify-content: center; padding: 24px; border: 2px dashed var(--border-gold); color: var(--text-muted); line-height: 1.5; }
+.choix-acces .btn { min-height: 42px; padding: 6px 14px; font-size: 0.9rem; }
 .pay-attente.numero { height: auto; padding: 18px 24px; border-style: solid; font: 600 1.7rem/1.2 var(--serif); color: var(--gold-light); }
 .pay-prix { font: 700 1.9rem/1 var(--serif); color: var(--gold-light); }
 
 @media (max-width: 600px) {
   .barre-jeux { gap: 3px; justify-content: center; }
+  .menu-accroche { display: none; }
+  .menu-jeux[data-nombre] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .appel-djinn { width: 46px !important; height: 46px; }
+  .appel-djinn img { width: 36px; height: 36px; }
+  .pioche-scene .btn { min-height: 48px; }
   .barre-jeux .btn { width: min-content; padding: 4px 3px; font-size: 0.7rem; white-space: normal; }
   .sens-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
   .sens-grille > :nth-child(n) { grid-column: auto; }
@@ -173,7 +216,7 @@
   .coffret { height: 33cqh; margin-top: 12cqh; }
   .coffret-fiche { align-items: center; gap: 9px; text-align: center; font-size: 0.94rem; }
   .coffret-fiche h2 { font-size: 1.4rem; }
-  .coffret-infos, .regles { gap: 4px; }
+  .coffret-infos { gap: 4px; }
   .carte-boutique { max-width: none; padding: 6px 10px; font-size: 0.86rem; }
   .soiree-qr { flex-direction: column; justify-content: safe center; gap: 8px; text-align: center; }
   .soiree-qr > div { align-items: center; gap: 6px; }
@@ -183,18 +226,29 @@
   .nom { min-width: 70px; min-height: 42px; padding: 4px 10px; font-size: 0.92rem; }
   .touche { font-size: 1rem; }
   .clavier, .clavier div { gap: 4px; }
-  .voile { justify-content: flex-start; overflow-y: auto; }
+  .voile { justify-content: flex-start; gap: 11px; padding: 14px 16px; overflow-y: auto; }
+  .voile h2 { font-size: 1.2rem; }
+  #btn-caisse { flex-basis: auto; }
+  .nombreux { gap: 9px; }
+  .nombreux ul { gap: 5px; font-size: 0.88rem; line-height: 1.3; }
+  .nombreux .voile-prix.carte-prete { display: none; } /* les boutons le disent déjà */
+  .nombreux .controls-row { gap: 8px; }
+  .nombreux .controls-row .btn { min-height: 46px; padding: 6px 14px; font-size: 0.94rem; }
+  .voile ul { gap: 8px; font-size: 0.92rem; }
 }
+#carte-actions .appel-djinn { display: none; } /* la barre du bas l'a déjà, sauf quand la carte la couvre */
+.parle #carte-actions .appel-djinn { display: none !important; }
 /* Petits écrans : la carte et le coffret prennent toute la place, sinon leur texte serait illisible */
 @media (max-width: 600px), (max-height: 700px) {
-  :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { position: fixed; inset: 0; z-index: 4; padding: 10px 12px 12px; background: var(--velours); }
-  :is([data-ecran="carte"], [data-ecran="coffret"])[inert] { visibility: hidden; } /* derrière le voile, plus petit : leurs boutons inactifs dépasseraient */
+  .panel:not(.parle) :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { position: fixed; inset: 0; z-index: 4; padding: 10px 12px 12px; background: var(--velours); }
+  #carte-actions .appel-djinn { display: inline-flex; }
+  :is([data-ecran="carte"], [data-ecran="coffret"])[inert]:has(~ .voile:not(.hidden)) { visibility: hidden; } /* derrière le voile, plus petit : leurs boutons inactifs dépasseraient */
 }
-@media (max-width: 600px) { :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { padding-bottom: 68px; } } /* place du badge Netlify */
+@media (max-width: 600px) { .panel:not(.parle) :is([data-ecran="carte"], [data-ecran="coffret"]):not(.hidden) { padding-bottom: 68px; } } /* place du badge Netlify */
 @media (max-width: 600px) and (max-height: 700px) {
   .ecran { gap: 8px; overflow-y: auto; }
   .ecran .clavier, .ecran .roue-cadre { flex: none; }
-  .menu-jeux { flex: none; grid-auto-rows: 108px; gap: 8px; }
+  .menu-jeux, .menu-jeux[data-nombre] { flex: none; grid-auto-rows: 108px; gap: 8px; overflow: visible; }
   .ecran .roue-cadre { width: 168px; }
   .roue-scene { gap: 8px; }
   .roue-scene .btn { min-height: 44px; padding: 6px 20px; }
@@ -212,12 +266,14 @@
   .coffret-scene { gap: 26px; }
 }
 @media (min-width: 601px) and (max-height: 700px) {
+  .menu-accroche { display: none; } /* elle se lit sur le coffret */
   .jeux, .ecran { gap: 9px; }
   .voile { gap: 10px; padding: 12px 20px; }
+  .nombreux .controls-row .btn { min-height: 46px; padding: 6px 14px; font-size: 0.94rem; }
   .pave .btn { min-height: 46px; }
   #caisse-dialog, #pay-dialog { padding: 18px 28px; gap: 10px; }
   [data-ecran="noms"] .btn { min-height: 44px; padding: 6px 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .donne, .donne .carte, .donne .eventail, .voile { animation: none; }
+  .donne, .donne .carte, .donne .eventail, .voile, .carte-dialogue .carte-place { animation: none; }
 }

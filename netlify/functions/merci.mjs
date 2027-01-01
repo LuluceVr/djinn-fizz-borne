@@ -1,4 +1,5 @@
-import { signerJusque, verifier } from "../lib/jetons.mjs";
+import { jetonTelephone, lirePaiement } from "../lib/acces.mjs";
+import { verifier } from "../lib/jetons.mjs";
 import { langueValide } from "../lib/langues.mjs";
 import { suivreReference } from "../lib/sumup.mjs";
 
@@ -57,16 +58,16 @@ export default async (req) => {
   const acces = verifier(jeton, "r");
   if (!acces) return page(langue, "perime", { statut: 403 });
 
-  const [reference, centimes] = acces.contenu.split("_");
+  const { reference, centimes, achat } = lirePaiement(acces, "r");
   let etat = "attente";
   try {
-    etat = await suivreReference(reference, Number(centimes));
+    etat = await suivreReference(reference, centimes);
   } catch (err) {
     console.error("Retour de paiement :", err.message);
   }
   if (etat === "paye") {
-    /* Même échéance que ce lien : le rouvrir rend le même jeu, sans prolonger les 24 heures */
-    const telephone = signerJusque("d", acces.fin / 1000, reference);
+    /* Même échéance et même formule que la borne : rouvrir ce lien rend le même jeu, sans rien prolonger */
+    const telephone = jetonTelephone(reference.slice(-12), achat);
     return new Response(null, { status: 302, headers: { ...PRIVE, Location: `/main.html#${telephone}${langue === "fr" ? "" : `~~${langue}`}` } });
   }
   if (etat !== "attente") return page(langue, "echec");

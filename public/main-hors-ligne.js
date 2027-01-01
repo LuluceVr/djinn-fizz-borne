@@ -1,6 +1,6 @@
 /* Garde la page mobile (et elle seule) sur le téléphone : elle se rouvre sans réseau. Les cartes n'y sont pas :
    elles sont dans la mémoire de la page, effacées à leur échéance. */
-const RESERVE = "djinn-main-v3";
+const RESERVE = "djinn-main-v4";
 const PAGE = "/main.html";
 const FICHIERS = [PAGE, "/main.css", "/carte.css", "/main.js", "/traductions.js", "/langue.js", "/carte.js", "/qr.js", "/vendor/qrcode-generator-2.0.4.js", "/fonts/lora.woff2",
   "/images/grimoire.svg", "/images/cartes/dos.svg", "/images/cartes/embleme.webp", "/images/cartes/tendre.svg", "/images/cartes/complice.svg", "/images/cartes/audacieux.svg",

@@ -1,24 +1,27 @@
-import { HEURES_TELEPHONE } from "../lib/acces.mjs";
-import { boutique, cartesBorne, cartesTelephone, publier, vitrine } from "../lib/cartes.mjs";
+import { boutique, publier } from "../lib/cartes.mjs";
+import { cartesBorne, cartesDesJeux, cartesTelephone, formulesEnVente, jeuxOuverts, publierFormule, publierJeu, vitrine } from "../lib/catalogue.mjs";
 import { comptoirOuvert } from "../lib/comptoir.mjs";
 import { completer } from "../lib/reglages.mjs";
-import { etatReglement } from "../lib/sumup.mjs";
+import { etatReglement, soloPret } from "../lib/sumup.mjs";
 
-/* Réglages publics des Jeux Coquins et cartes d'essai. Les autres cartes ne sortent qu'avec un jeton signé. */
+/* Jeux, formules, réglages publics et cartes d'essai. Les autres cartes ne sortent qu'une à une, avec un jeton signé. */
 export default async (req, context) => {
   try {
-    const { cartes, reglages } = await boutique();
+    const donnees = await boutique();
+    const { cartes, reglages } = donnees;
+    const jeux = jeuxOuverts(donnees);
     return Response.json({
-      prix: Number(reglages.prix_jeu_eur),
+      jeux: jeux.map(publierJeu),
+      formules: formulesEnVente(donnees).map((f) => publierFormule(f, donnees)),
       gratuites: Number(reglages.tours_gratuits) || 0,
-      heuresAcces: HEURES_TELEPHONE,
       coffretAnime: completer(reglages).coffret_anime,
       codeCaisse: reglages.code_caisse_actif === true,
       sumup: etatReglement(reglages, context),
       comptoir: comptoirOuvert(reglages),
-      surBorne: cartesBorne(cartes).length,
-      surTelephone: cartesTelephone(cartes).length,
-      cartes: vitrine(cartes).map(publier)
+      solo: soloPret(reglages),
+      surBorne: cartesDesJeux(cartes, jeux, cartesBorne).length,
+      surTelephone: cartesDesJeux(cartes, jeux, cartesTelephone).length,
+      cartes: vitrine(cartes, jeux).map(publier)
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("Jeux indisponibles :", err.message);

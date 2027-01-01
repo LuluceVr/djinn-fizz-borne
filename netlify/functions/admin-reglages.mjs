@@ -1,7 +1,12 @@
+import { longueurConsignes } from "./chat.mjs";
 import { refusAdmin } from "../lib/administration.mjs";
 import { codeAttendu } from "../lib/caisse.mjs";
 import { oublier, supabase } from "../lib/cartes.mjs";
+import { couts } from "../lib/couts.mjs";
 import { completer, controler, estApercu } from "../lib/reglages.mjs";
+
+/* Le plus long des trois : celui du Conseil Expert, avec les guides de la boutique */
+const estimer = async () => couts(await longueurConsignes().catch(() => 20_000));
 
 const repondre = (corps, status = 200) => Response.json(corps, { status, headers: { "Cache-Control": "no-store" } });
 const LIGNE = "config_djinn?id=eq.1";
@@ -36,7 +41,7 @@ export default async (req) => {
   try {
     if (req.method === "GET") {
       const [ligne] = await supabase(`${LIGNE}&select=*`);
-      return ligne ? repondre(montrer(ligne)) : repondre({ error: "Aucun réglage dans la base." }, 404);
+      return ligne ? repondre({ ...montrer(ligne), couts: await estimer() }) : repondre({ error: "Aucun réglage dans la base." }, 404);
     }
     const demande = await req.json().catch(() => null);
     const { action, version } = demande || {};

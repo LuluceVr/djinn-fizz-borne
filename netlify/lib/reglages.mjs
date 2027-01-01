@@ -5,16 +5,21 @@ const LANGUES = ["fr", "en", "es"];
 export const AVERTISSEMENT_S = 30; /* compte à rebours affiché avant l'effacement, compris dans les délais ci-dessous */
 
 const DEFAUTS = {
-  prix_jeu_eur: 1.5,
   tours_gratuits: 3,
   qr_sumup_actif: true,
   code_caisse_actif: true,
+  tpe_solo_actif: false,
   coffret_anime: true,
+  relecture_s: 3,
   inactivite_s: 210,
   inactivite_payee_s: 450,
   dictees_par_heure: 60,
   questions_par_heure: 120,
   voix_par_heure: 60,
+  nom_etablissement: "",
+  rcs_siret: "",
+  email_contact: "",
+  telephone_contact: "",
   adresse: "76, rue Saint-Denis, 75001 Paris",
   horaires: "7j/7, de 10 h à 2 h",
   horaires_en: "Open daily, 10 am to 2 am",
@@ -33,16 +38,27 @@ const texte = (max) => (v) => {
 const delai = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max ? v : erreur(`De ${min / 60} à ${max / 60} minutes.`.replaceAll(".5", ",5")));
 
 const CONTROLES = {
-  prix_jeu_eur: (v) => (typeof v === "number" && v >= 1 && v <= 100 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? Math.round(v * 100) / 100 : erreur("De 1 à 100 €, avec deux décimales au plus.")),
   tours_gratuits: entier(0, 20),
   qr_sumup_actif: oui,
   code_caisse_actif: oui,
+  tpe_solo_actif: oui,
   coffret_anime: oui,
+  relecture_s: entier(0, 15),
   inactivite_s: delai(90, 900),
   inactivite_payee_s: delai(180, 1800),
   dictees_par_heure: entier(5, 600),
   questions_par_heure: entier(10, 1000),
   voix_par_heure: entier(5, 600),
+  nom_etablissement: texte(80),
+  rcs_siret: texte(60),
+  email_contact: (v) => {
+    const net = texte(120)(v);
+    return !net || /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(net) ? net : erreur("Cette adresse e-mail est incomplète.");
+  },
+  telephone_contact: (v) => {
+    const net = texte(30)(v);
+    return !net || (/^\+?[\d\s.()-]+$/.test(net) && net.replace(/\D/g, "").length >= 8) ? net : erreur("Un numéro de téléphone, par exemple 01 23 45 67 89.");
+  },
   adresse: texte(120),
   horaires: texte(80),
   horaires_en: texte(80),
@@ -84,7 +100,7 @@ export function enVigueur({ brouillon, ...publies }, apercu = estApercu()) {
   return apercu && brouillon ? { ...publies, ...controler(brouillon).valeurs } : publies;
 }
 
-/* Ce que la borne affiche dès l'accueil. Rien ici n'est confidentiel. */
+/* Ce que la borne affiche dès l'accueil. Rien ici n'est confidentiel : ni le RCS, ni l'e-mail, ni le téléphone n'y sont. */
 export function pourLaBorne(reglages) {
   const r = completer(reglages);
   return {
@@ -92,6 +108,7 @@ export function pourLaBorne(reglages) {
     adresse: r.adresse.trim(),
     horaires: { fr: r.horaires.trim(), en: r.horaires_en.trim() || r.horaires.trim(), es: r.horaires_es.trim() || r.horaires.trim() },
     accueils: r.accueils,
+    relecture: r.relecture_s,
     inactivite: { visite: r.inactivite_s, payee: r.inactivite_payee_s, avertissement: AVERTISSEMENT_S }
   };
 }

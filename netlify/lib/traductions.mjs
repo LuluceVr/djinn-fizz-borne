@@ -240,10 +240,12 @@ const ARTICLES = {
 export function traduireCarte(c) {
   const [origine, ...textes] = CARTES[c.id] || [];
   const juste = origine === empreinte(c.texte);
+  /* « traduction_de » : le texte français que traduit la base. S'il a changé depuis, la carte reste en français. */
+  const perimee = Boolean(c.traduction_de) && c.traduction_de !== c.texte;
   const article = c.suggestion_boutique || "";
   const langues = {};
   ["en", "es"].forEach((langue, i) => {
-    const texte = c[`texte_${langue}`] || (juste && textes[i]);
+    const texte = (!perimee && c[`texte_${langue}`]) || (juste && textes[i]);
     if (texte) langues[langue] = { texte, boutique: c[`suggestion_${langue}`] || ARTICLES[article]?.[i] || article };
   });
   return langues;

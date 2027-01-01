@@ -26,15 +26,44 @@ async function compter(cle, limite) {
 /* L'échéance ouvre la clé, comme les autres dépôts : le ménage efface les compteurs passés. */
 const periode = (duree) => ((Math.floor(secondes() / duree) + 1) * duree).toString(36);
 
+/* Compteurs illisibles ou impossibles à écrire : la dépense ne peut plus être bornée pour de bon. Les appels audio, les plus
+   chers, sont alors refusés ; le tchat garde une petite réserve, comptée dans la mémoire de ce serveur. */
+const RESERVE = { tchat: 20 }; /* par heure, toutes connexions réunies */
+const reserve = new Map();
+function surReserve(service) {
+  const cle = `${service}.${periode(HEURE_S)}`, n = reserve.get(cle) || 0;
+  if (n >= (RESERVE[service] || 0)) return false;
+  if (!n) for (const vieille of reserve.keys()) if (!vieille.endsWith(`.${periode(HEURE_S)}`)) reserve.delete(vieille);
+  reserve.set(cle, n + 1);
+  return true;
+}
+
+/* La bibliothèque de stockage réessaie près de 30 secondes : le client n'attend pas tant. Une panne constatée vaut 30 secondes. */
+const ATTENTE_MS = 3000, PANNE_MS = 30_000;
+let panneJusque = 0;
+async function sansAttendre(travail) {
+  if (Date.now() < panneJusque) throw new Error("panne constatée à l'instant");
+  let minuterie;
+  const limite = new Promise((_, echec) => { minuterie = setTimeout(() => echec(new Error("le stockage ne répond pas")), ATTENTE_MS); });
+  try {
+    return await Promise.race([travail(), limite]);
+  } catch (err) {
+    panneJusque = Date.now() + PANNE_MS;
+    throw err;
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
 export async function permis(service, parHeure, adresse) {
   try {
     const connexion = empreinte(`connexion ${adresse || "inconnue"}`); /* l'adresse elle-même n'est pas conservée */
-    return await compter(`${periode(HEURE_S)}-${service}.${connexion}`, parHeure)
-      && await compter(`${periode(24 * HEURE_S)}-${service}.total`, parHeure * JOUR_EN_HEURES);
+    return await sansAttendre(async () => await compter(`${periode(HEURE_S)}-${service}.${connexion}`, parHeure)
+      && await compter(`${periode(24 * HEURE_S)}-${service}.total`, parHeure * JOUR_EN_HEURES));
   } catch (err) {
-    /* Stockage en panne : la limite par minute de Netlify protège encore, et la borne continue de servir */
-    console.error("Compteur anti-abus indisponible :", err.message);
-    return true;
+    const passe = surReserve(service);
+    console.error(`Compteur anti-abus indisponible, ${service} ${passe ? "sur la réserve" : "refusé"} :`, err.message);
+    return passe;
   }
 }
 

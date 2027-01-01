@@ -28,7 +28,7 @@ async function appeler(chemin, options = {}) {
     signal: AbortSignal.timeout(8000)
   });
   const corps = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(`SumUp ${res.status} : ${corps?.error_code || corps?.title || "sans détail"}`), { statut: res.status });
+  if (!res.ok) throw Object.assign(new Error(`SumUp ${res.status} : ${corps?.errors?.type || corps?.error_code || corps?.title || "sans détail"}`), { statut: res.status, motif: corps?.errors?.type });
   return corps;
 }
 
@@ -114,9 +114,9 @@ export function lienApplication({ reference, essai, centimes, retour, iphone }) 
   return `sumupmerchant://pay/1.0?${Object.entries(champs).map(([nom, v]) => `${nom}=${encodeURIComponent(v)}`).join("&")}`;
 }
 
-async function transaction(reference) {
+async function transaction(reference, cle = "foreign_transaction_id") {
   try {
-    return await appeler(`/v2.1/merchants/${encodeURIComponent(marchand())}/transactions?foreign_transaction_id=${encodeURIComponent(reference)}`);
+    return await appeler(`/v2.1/merchants/${encodeURIComponent(marchand())}/transactions?${cle}=${encodeURIComponent(reference)}`);
   } catch (err) {
     if (err.statut === 404) return null; /* aucune carte présentée pour cet essai */
     throw err;
@@ -134,3 +134,45 @@ export async function suivreApplication(reference, centimes) {
   }
   return { etat: "expire", essai: ESSAIS_MAX };
 }
+
+/* ================= LECTEUR SUMUP SOLO ================= */
+/* Le montant part par Internet au lecteur associé dans /admin. SumUp accepte la demande tout de suite ; seul l'état de la
+   transaction, relu chez SumUp, ouvre ensuite la borne. */
+const lecteurs = () => `/v0.1/merchants/${encodeURIComponent(marchand())}/readers`;
+const LECTEUR = /^[\w-]{8,64}$/;
+export const soloPret = (reglages) => reglages.tpe_solo_actif === true && pret() && LECTEUR.test(reglages.sumup_reader_id || "");
+
+const coder = (valeurs) => Buffer.from(JSON.stringify(valeurs)).toString("base64url");
+const decoder = (texte) => JSON.parse(Buffer.from(texte, "base64url").toString());
+
+export async function demanderSolo(lecteur, centimes) {
+  const { data } = await appeler(`${lecteurs()}/${lecteur}/checkout`, {
+    method: "POST",
+    body: JSON.stringify({ total_amount: { value: centimes, currency: DEVISE }, description: "Djinn Fizz - jeu de cartes" })
+  });
+  if (!data?.client_transaction_id) throw new Error("SumUp n'a pas donné de numéro de transaction");
+  return coder([lecteur, data.client_transaction_id, data.checkout_id || ""]);
+}
+
+export async function suivreSolo(numero, centimes) {
+  const [lecteur, client, demande] = decoder(numero);
+  const t = await transaction(client, "client_transaction_id");
+  if (t?.status === "SUCCESSFUL") return conforme(t, centimes) ? "paye" : "refuse";
+  if (t && t.status !== "PENDING") return "refuse";
+  if (!demande) return "attente";
+  const suivi = await appeler(`${lecteurs()}/${lecteur}/checkout/${encodeURIComponent(demande)}`).catch((err) => { if (err.statut === 404) return null; throw err; });
+  return ["failed", "cancelled"].includes(suivi?.data?.status) ? "refuse" : "attente";
+}
+
+/* SumUp transmet l'annulation sans la confirmer : l'état réel est relu juste après. */
+export async function annulerSolo(numero, centimes) {
+  const [lecteur] = decoder(numero);
+  const avant = await suivreSolo(numero, centimes);
+  if (avant !== "attente") return avant;
+  await appeler(`${lecteurs()}/${lecteur}/terminate`, { method: "POST" }).catch((err) => console.warn("Annulation sur le lecteur :", err.message));
+  return suivreSolo(numero, centimes);
+}
+
+const decrire = ({ id, name, status, device }) => ({ id, nom: name, etat: status, modele: device?.model || "", serie: device?.identifier || "" });
+export const listerLecteurs = async () => ((await appeler(lecteurs()))?.items || []).filter((l) => LECTEUR.test(l.id || "")).map(decrire);
+export const associerLecteur = async (code, nom) => decrire(await appeler(lecteurs(), { method: "POST", body: JSON.stringify({ pairing_code: code, name: nom }) }));

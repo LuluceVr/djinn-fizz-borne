@@ -20,8 +20,8 @@ La borne est en ligne. Elle partage l'identité visuelle de la borne Personal Sh
 
 - **L'Affiche Culte (18+).** Avec l'accord du client, une intelligence artificielle pose son visage sur une affiche. Il la récupère par QR code. L'affiche s'efface au bout d'une heure environ.
 - **Jeux Coquins (18+).** Trois jeux à deux (la Roue des Désirs, Action ou Vérité, le Défi des 5 Sens) et la Soirée à plusieurs, de 3 à 6 personnes. Chaque carte peut être refusée.
-- **Conseil Expert.** Le Professeur répond aux questions à partir des 4 guides de la boutique. Il rappelle les dangers des poppers.
-- **Horoscope.** Des prédictions coquines et humoristiques, selon le signe du client.
+- **Conseil Expert.** Le Professeur répond aux questions à partir des 4 guides de la boutique. Il rappelle les dangers des poppers. Si le client demande un produit précis, sa photo et sa fiche s'affichent, prises dans le catalogue de la boutique.
+- **Horoscope.** Des prédictions coquines et humoristiques, selon le signe du client. L'IA les écrit à chaque demande : rien n'est pris dans la base, ni enregistré. Elles s'affichent sur une carte.
 
 # 3. Les cartes
 
@@ -37,12 +37,13 @@ Le jeu compte 125 cartes : 43 Tendres, 42 Complices et 40 Audacieuses. 95 se jou
 
 1. Le client essaie **2 cartes gratuites**. La Soirée, elle, est payante dès le début.
 2. L'écran de paiement s'affiche, à 1,50 €.
-3. Il paie de l'une des trois façons ci-dessous.
+3. Il choisit sa formule, s'il y en a plusieurs, et paie de l'une des façons ci-dessous.
 4. La borne s'ouvre et le client peut emporter son jeu.
 
 | Façon de payer | Comment ça marche | Qui confirme le paiement |
 |:-----------------|:------------------------------------|:----------------|
 | Avec son téléphone | Il scanne un QR code et paie sur la page SumUp. | SumUp |
+| Sur le lecteur SumUp Solo | Le montant s'affiche sur le lecteur posé près de la borne. | SumUp |
 | Auprès de l'équipe | Le montant est envoyé au téléphone de l'équipe, qui l'ouvre dans l'application SumUp. | SumUp |
 | Réglé en caisse | L'équipe tape son code secret à 6 chiffres sur la borne. | L'équipe |
 
@@ -85,7 +86,7 @@ Avec un paiement par QR code, les 24 heures démarrent à l'affichage de ce QR c
 | Service | Rôle |
 |:-----------|:--------------------------------------------------|
 | Netlify | Héberge le site et garde provisoirement les affiches |
-| Supabase | Contient les cartes, le prix, le code caisse et les guides |
+| Supabase | Contient les jeux, les cartes, les formules, la TVA, le code caisse, les guides et le catalogue des produits |
 | SumUp | Encaisse les paiements |
 | OpenRouter | Fournit les réponses du Djinn |
 | OpenAI | Lit les réponses à voix haute et transcrit les demandes dictées au micro |
@@ -106,7 +107,8 @@ La voix du Djinn est payante : elle est coupée par défaut. La dictée au micro
 # 10. Ce qui reste à faire
 
 1. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
-2. **Relier un lecteur SumUp Solo**, si la boutique en a besoin. Il n'est pas intégré aujourd'hui.
+2. **Associer le lecteur SumUp Solo** dans `/admin`, puis faire un vrai paiement dessus.
+3. **Faire confirmer les taux de TVA** par le comptable, formule par formule.
 
 **Deux décisions à prendre**
 

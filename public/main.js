@@ -1,4 +1,4 @@
-/* Page mobile : la main secrète d'une Soirée (5 cartes), ou le jeu complet à deux. L'adresse porte, après le « # »,
+/* Page mobile : la main secrète d'une Soirée, ou les jeux de la formule réglée. L'adresse porte, après le « # »,
    un jeton signé, puis le prénom et la langue choisie sur la borne. Une fois chargées, les cartes restent sur ce téléphone jusqu'à l'échéance. */
 (() => {
   "use strict";
@@ -11,7 +11,8 @@
   let prenom = "";
   try { prenom = decodeURIComponent(prenomBrut).slice(0, 20); } catch { /* adresse abîmée : sans prénom */ }
 
-  let jeu = null; /* { sorte, fin, cartes, jouees: [numéros], distribuees: [numéros des cartes de Soirée] } */
+  let jeu = null; /* { sorte, fin, cartes, jeux, jouees: [numéros], distribuees: { jeu: [numéros des cartes de Soirée] } } */
+  let paquet = ""; /* plusieurs jeux de cartes dans la formule : celui qui est ouvert */
   let pile = "main";
   let niveau = "Tendre";
   let carte = null;
@@ -69,7 +70,18 @@
   $("btn-cacher").addEventListener("click", () => voir("porte"));
 
   /* ================= PILES ================= */
-  const enMain = () => jeu.cartes.filter((c) => !jeu.jouees.includes(c.id));
+  const NIVEAUX = ["Tendre", "Complice", "Audacieux"];
+  /* Cartes reçues avant les formules : les jeux n'y sont pas décrits */
+  const SOIREE_ORIGINE = { id: 4, groupe: true, joueurs: [3, 6], reglages: { cartes_par_main: 5 } };
+  const titreDe = (j) => (j.textes ? j.textes[Langue.code].titre : tr("Soirée à plusieurs"));
+  const soirees = () => (jeu.jeux || [SOIREE_ORIGINE]).filter((j) => j.groupe);
+  const paquets = () => [...new Set(jeu.cartes.map((c) => c.paquet || "Classique"))];
+  function nomDuPaquet(p) {
+    const siens = (jeu.jeux || []).filter((j) => !j.groupe && j.paquet === p);
+    return siens.length === 1 ? titreDe(siens[0]) : p;
+  }
+  const duPaquet = (c) => jeu.sorte !== "duo" || (c.paquet || "Classique") === paquet;
+  const enMain = () => jeu.cartes.filter((c) => duPaquet(c) && !jeu.jouees.includes(c.id));
   const duNiveau = () => enMain().filter((c) => c.niveau === niveau);
 
   function vignette(c, i, jouee) {
@@ -86,31 +98,51 @@
   }
 
   function peindre() {
-    const duo = jeu.sorte === "duo", main = pile === "main", restent = enMain(), jouees = jeu.jouees.map((id) => jeu.cartes.find((c) => c.id === id)).filter(Boolean).reverse();
+    const duo = jeu.sorte === "duo", lots = paquets(), vides = !jeu.cartes.length;
+    if (!lots.includes(paquet)) paquet = lots[0] || "";
+    const presents = NIVEAUX.filter((n) => jeu.cartes.some((c) => duPaquet(c) && c.niveau === n));
+    if (!presents.includes(niveau)) niveau = presents[0] || "Tendre";
+    const main = pile === "main", restent = enMain(), jouees = jeu.jouees.map((id) => jeu.cartes.find((c) => c.id === id)).filter(Boolean).reverse();
     document.querySelectorAll("[data-pile]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.pile === pile));
       if (b.dataset.pile === "main") ecrire(b, duo ? "Pioche ({n})" : "Ma main ({n})", { n: restent.length });
       else ecrire(b, "Défausse ({n})", { n: jouees.length });
     });
-    $("niveaux").classList.toggle("hidden", !duo || !main);
-    document.querySelectorAll("[data-niveau]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.niveau === niveau)));
+    $("onglets").classList.toggle("hidden", vides);
+    $("paquets").classList.toggle("hidden", !duo || !main || lots.length < 2);
+    $("paquets").replaceChildren(...(duo ? lots : []).map((p) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: nomDuPaquet(p) });
+      b.setAttribute("aria-pressed", String(p === paquet));
+      b.addEventListener("click", () => { paquet = p; peindre(); });
+      return b;
+    }));
+    $("niveaux").classList.toggle("hidden", !duo || !main || presents.length < 2);
+    document.querySelectorAll("#niveaux [data-niveau]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.niveau === niveau));
+      b.classList.toggle("hidden", !presents.includes(b.dataset.niveau));
+    });
 
     /* Jeu complet : les cartes se tirent au hasard, elles ne s'étalent pas */
     const visibles = main ? (duo ? [] : restent) : jouees;
     $("pile").replaceChildren(...visibles.map((c, i) => vignette(c, i, !main)));
     $("btn-tirer").classList.toggle("hidden", !(duo && main) || !duNiveau().length);
-    const vide = !main ? (jouees.length ? "" : "Aucune carte jouée pour l'instant.")
+    const vide = vides ? "Réunissez vos invités : le Djinn distribue à chacun sa main secrète." : !main ? (jouees.length ? "" : "Aucune carte jouée pour l'instant.")
       : duo ? (duNiveau().length ? "{n} cartes vous attendent dans cette pile. Chacune peut être refusée." : "Pile terminée ! Changez d'ambiance, ou reprenez une carte de la défausse.")
         : restent.length ? "" : "Main vide : vous avez tout joué. Bravo !";
     ecrire($("vide"), vide, { n: duNiveau().length });
     $("vide").classList.toggle("hidden", !vide);
     $("prolonger").classList.add("hidden");
     $("btn-rejouer").classList.toggle("hidden", !jeu.jouees.length);
-    ecrire($("btn-rejouer"), duo ? "Nouvelle partie" : "Reprendre mes 5 cartes");
-    $("btn-soiree").classList.toggle("hidden", !duo);
+    ecrire($("btn-rejouer"), duo ? "Nouvelle partie" : "Reprendre toutes mes cartes");
+    $("soirees").replaceChildren(...(duo ? soirees() : []).map((j) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: vides ? "btn" : "discret" });
+      ecrire(b, "{titre} : distribuer, de {min} à {max}", { titre: () => titreDe(j), min: j.joueurs[0], max: j.joueurs[1] });
+      b.addEventListener("click", () => ouvrirSoiree(j));
+      return b;
+    }));
   }
   document.querySelectorAll("[data-pile]").forEach((b) => b.addEventListener("click", () => { pile = b.dataset.pile; peindre(); }));
-  document.querySelectorAll("[data-niveau]").forEach((b) => b.addEventListener("click", () => { niveau = b.dataset.niveau; peindre(); }));
+  document.querySelectorAll("#niveaux [data-niveau]").forEach((b) => b.addEventListener("click", () => { niveau = b.dataset.niveau; peindre(); }));
   $("btn-tirer").addEventListener("click", () => {
     const pioche = duNiveau();
     ouvrir(pioche[Math.floor(Math.random() * pioche.length)]);
@@ -129,6 +161,7 @@
     ecrire($("g-jouer"), jouee ? "Reprendre" : "Jouer, défausser");
     ecrire($("g-fermer"), jouee ? "Fermer" : "Plus tard");
     $("grande").showModal();
+    Grimoire.ajuster($("g-recto"));
   }
   const sablier = Grimoire.sablier($("g-sablier"), { gong: () => navigator.vibrate?.([120, 60, 220]) });
   $("g-jouer").addEventListener("click", () => {
@@ -149,7 +182,7 @@
   /* Les cartes reviennent dans la pioche ; l'échéance (jeu.fin) ne bouge pas. Aucun réseau nécessaire. */
   $("btn-rejouer").addEventListener("click", () => {
     const duo = jeu.sorte === "duo";
-    ecrire($("rejouer-titre"), duo ? "Remélanger toutes les cartes ?" : "Reprendre vos 5 cartes ?");
+    ecrire($("rejouer-titre"), duo ? "Remélanger toutes les cartes ?" : "Reprendre toutes vos cartes ?");
     ecrire($("rejouer-texte"), duo ? "Votre défausse retourne dans la pioche. Votre accès reste ouvert jusqu'au {fin}." : "Votre défausse revient dans votre main. Votre accès reste ouvert jusqu'au {fin}.", { fin: Langue.moment(jeu.fin) });
     ecrire($("rejouer-oui"), duo ? "Nouvelle partie" : "Reprendre");
     $("rejouer-dialog").showModal();
@@ -159,20 +192,15 @@
     $("rejouer-dialog").close();
     if (jeu.fin <= Date.now()) return perime();
     jeu.jouees = [];
-    jeu.distribuees = [];
+    jeu.distribuees = {};
     pile = "main";
     enregistrer();
     peindre();
   });
 
   /* ================= SOIRÉE DISTRIBUÉE PAR CE TÉLÉPHONE ================= */
-  let mains = [], rang = -1, joueurs = 4, enCours = false;
+  let mains = [], rang = -1, joueurs = 4, enCours = false, soiree = SOIREE_ORIGINE;
   const sDialogue = $("soiree-dialog");
-  $("soiree-joueurs").append(...[3, 4, 5, 6].map((n) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: n });
-    b.addEventListener("click", () => { joueurs = n; peindreSoiree(); });
-    return b;
-  }));
 
   function peindreSoiree(texte = "") {
     const choix = rang < 0, derniere = rang === mains.length - 1;
@@ -181,7 +209,7 @@
     $("soiree-joueurs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.textContent) === joueurs)));
     $("soiree-qr").classList.toggle("hidden", choix);
     $("soiree-ici").classList.toggle("hidden", choix);
-    ecrire($("soiree-texte"), texte || (choix ? "Chacun recevra 5 cartes secrètes sur son téléphone, jusqu'à la fin de votre accès." : "Un seul joueur scanne ce QR code, puis passez au suivant."));
+    ecrire($("soiree-texte"), texte || (choix ? "Chacun recevra {n} cartes secrètes sur son téléphone, jusqu'à la fin de votre accès." : "Un seul joueur scanne ce QR code, puis passez au suivant."), { n: soiree.reglages.cartes_par_main });
     ecrire($("soiree-suite"), choix ? "Distribuer" : derniere ? "Terminé" : "Main suivante");
     $("soiree-suite").disabled = enCours;
     if (choix) return QR.effacer($("soiree-qr"));
@@ -189,14 +217,23 @@
     QR.dessiner($("soiree-qr"), adresse, { niveau: "Q" });
     $("soiree-ici").href = adresse;
   }
-  $("btn-soiree").addEventListener("click", () => {
+  function ouvrirSoiree(choisie) {
+    soiree = choisie;
+    const [min, max] = soiree.joueurs;
+    joueurs = Math.min(max, Math.max(min, joueurs));
+    $("soiree-joueurs").replaceChildren(...Array.from({ length: max - min + 1 }, (_, i) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: min + i });
+      b.addEventListener("click", () => { joueurs = min + i; peindreSoiree(); });
+      return b;
+    }));
     mains = [];
     rang = -1;
     peindreSoiree();
     sDialogue.showModal();
-  });
+  }
   $("soiree-fermer").addEventListener("click", () => sDialogue.close());
   sDialogue.addEventListener("close", () => QR.effacer($("soiree-qr")));
+  const dejaVues = () => (Array.isArray(jeu.distribuees) ? jeu.distribuees : jeu.distribuees?.[soiree.id]) || [];
   $("soiree-suite").addEventListener("click", async () => {
     if (enCours) return;
     if (rang >= 0) {
@@ -207,12 +244,12 @@
     peindreSoiree("Le Djinn mélange…");
     let refus = "";
     try {
-      const res = await fetch("/api/soiree", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jeton, joueurs, deja: jeu.distribuees || [] }) });
+      const res = await fetch("/api/soiree", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jeton, jeu: soiree.id, joueurs, deja: dejaVues() }) });
       if (res.status === 403) return perime();
       if (!res.ok) throw new Error(`statut ${res.status}`);
       const data = await res.json();
       mains = data.mains;
-      jeu.distribuees = data.distribuees;
+      jeu.distribuees = { ...(Array.isArray(jeu.distribuees) ? {} : jeu.distribuees), [soiree.id]: data.distribuees };
       enregistrer();
       rang = 0;
     } catch (err) {
@@ -229,6 +266,7 @@
   navigator.serviceWorker?.register("/main-hors-ligne.js", { scope: "/main" }).catch(() => { /* la page ouverte fonctionne sans */ });
   /* La langue reste dans l'adresse : la page rouverte sans réseau, ou le lien partagé, la retrouve */
   Langue.surChangement(() => {
+    if (jeu && !document.querySelector('[data-vue="main"]').classList.contains("hidden")) peindre();
     if (jeton) history.replaceState(null, "", `#${[jeton, prenomBrut, Langue.code].join("~")}`);
   });
   if (langueRecue) Langue.choisir(langueRecue);

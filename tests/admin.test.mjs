@@ -87,7 +87,7 @@ test("le code caisse n'est jamais renvoyé ; le changer déconnecte les téléph
 test("un réglage hors limites est refusé avec son explication, et rien n'est écrit", async () => {
   const { jeton } = ouvrirSession();
   const { version } = base.ligne;
-  const mauvais = { prix_jeu_eur: 0.5, tours_gratuits: 1.5, inactivite_s: 30, qr_sumup_actif: "oui", adresse: "x".repeat(121), dictees_par_heure: null, accueils: { jeux: { fr: "x".repeat(221) } } };
+  const mauvais = { tours_gratuits: 1.5, relecture_s: 16, email_contact: "boutique@", telephone_contact: "appelez-nous", inactivite_s: 30, qr_sumup_actif: "oui", adresse: "x".repeat(121), dictees_par_heure: null, accueils: { jeux: { fr: "x".repeat(221) } } };
   const res = await demander(jeton, { action: "publier", version, reglages: mauvais });
   assert.equal(res.status, 422);
   assert.deepEqual(Object.keys((await res.json()).erreurs).sort(), Object.keys(mauvais).sort());
@@ -114,7 +114,7 @@ test("un brouillon ne change rien en boutique, se voit dans l'aperçu, puis se p
 test("une page ouverte avant le dernier changement n'écrase rien", async () => {
   const { jeton } = ouvrirSession();
   const vieille = base.ligne.version - 1, avant = { ...base.ligne };
-  assert.equal((await demander(jeton, { action: "publier", version: vieille, reglages: { prix_jeu_eur: 9 } })).status, 409);
+  assert.equal((await demander(jeton, { action: "publier", version: vieille, reglages: { tours_gratuits: 9 } })).status, 409);
   assert.deepEqual(base.ligne, avant);
 });
 
@@ -181,4 +181,15 @@ test("l'historique reçu ne peut ni donner d'ordres au Djinn, ni gonfler la fact
   assert.deepEqual(net, [{ role: "user", content: "x".repeat(500) }, { role: "assistant", content: "Oui" }]);
   assert.equal(nettoyerHistorique(Array(50).fill({ role: "user", content: "a" })).length, 8);
   assert.deepEqual(nettoyerHistorique("x"), []);
+});
+
+test("la page d'administration propose tous les réglages du serveur, et aucun autre", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { CHAMPS } = await import("../netlify/lib/reglages.mjs");
+  const page = readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
+  const formulaire = page.slice(page.indexOf('id="reglages"'), page.indexOf("</form>", page.indexOf('id="reglages"')));
+  const poses = [...formulaire.matchAll(/<input id="(\w+)"/g)].map((m) => m[1]);
+  const aPart = CHAMPS.filter((c) => !poses.includes(c)); /* écrits par admin.js : mots d'accueil */
+  assert.deepEqual(poses.filter((p) => !CHAMPS.includes(p)), []);
+  assert.deepEqual(aPart, ["accueils"]);
 });

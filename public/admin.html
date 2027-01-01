@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Administration — Djinn Fizz</title>
   <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/carte.css" />
   <link rel="stylesheet" href="/admin.css" />
 </head>
 <body>
@@ -30,23 +31,34 @@
       <button type="button" class="btn" id="btn-quitter">Se déconnecter</button>
     </header>
 
-    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier » et le code caisse agissent sur la vraie boutique.</p>
+    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier », le code caisse, le lecteur Solo et l'onglet des jeux agissent sur la vraie boutique.</p>
 
-    <div class="corps">
+    <div class="onglets" role="tablist" aria-label="Administration">
+      <button type="button" role="tab" id="tab-reglages" aria-controls="onglet-reglages" aria-selected="true">Réglages</button>
+      <button type="button" role="tab" id="tab-catalogue" aria-controls="onglet-catalogue" aria-selected="false">Jeux, cartes et formules</button>
+    </div>
+
+    <div class="corps" id="onglet-reglages" role="tabpanel" aria-labelledby="tab-reglages">
       <nav aria-label="Rubriques">
         <a href="#boutique">Boutique</a>
         <a href="#accueil">Mots d'accueil</a>
+        <a href="#dictee">Dictée au micro</a>
         <a href="#jeux">Jeux et paiement</a>
         <a href="#discretion">Discrétion</a>
         <a href="#credits">Crédits IA</a>
         <a href="#code">Code caisse</a>
+        <a href="#lecteur">Lecteur Solo</a>
       </nav>
 
       <div class="rubriques">
         <form id="reglages" novalidate>
           <section id="boutique">
             <h2>Boutique</h2>
-            <p class="intro">Affichée sous le Djinn. Un champ vide masque l'information.</p>
+            <p class="intro">La borne affiche l'adresse et les horaires sous le Djinn. Le nom, le RCS, l'e-mail et le téléphone restent ici, pour votre fiche : ils ne sont pas envoyés à la borne.</p>
+            <div class="champ"><label for="nom_etablissement">Nom de l'établissement</label><input id="nom_etablissement" maxlength="80" autocomplete="organization" /></div>
+            <div class="champ"><label for="rcs_siret">Numéro RCS / SIRET</label><input id="rcs_siret" maxlength="60" autocomplete="off" /></div>
+            <div class="champ"><label for="email_contact">E-mail de contact</label><input id="email_contact" type="email" maxlength="120" autocomplete="email" /></div>
+            <div class="champ"><label for="telephone_contact">Téléphone de contact</label><input id="telephone_contact" type="tel" maxlength="30" autocomplete="tel" /></div>
             <div class="champ large"><label for="adresse">Adresse</label><input id="adresse" maxlength="120" /></div>
             <div class="champ"><label for="horaires">Horaires</label><input id="horaires" maxlength="80" /></div>
             <div class="champ"><label for="horaires_en">Horaires en anglais</label><input id="horaires_en" maxlength="80" lang="en" /></div>
@@ -65,13 +77,20 @@
             <p class="erreur" data-erreur="accueils" role="alert"></p>
           </section>
 
+          <section id="dictee">
+            <h2>Dictée au micro</h2>
+            <p class="intro">Après une dictée, le Djinn affiche ce qu'il a compris. Le client peut toujours toucher «&nbsp;Corriger&nbsp;» ou le champ pour arrêter l'envoi.</p>
+            <div class="champ"><label for="relecture_s">Délai de relecture avant l'envoi</label><span class="unite"><input id="relecture_s" type="number" min="0" max="15" step="1" inputmode="numeric" /><i>secondes</i></span><small id="relecture-effet"></small></div>
+          </section>
+
           <section id="jeux">
             <h2>Jeux et paiement</h2>
-            <div class="champ"><label for="prix_jeu_eur">Prix des quatre jeux</label><span class="unite"><input id="prix_jeu_eur" type="number" min="1" max="100" step="0.01" inputmode="decimal" /><i>€</i></span></div>
+            <p class="intro">Les prix se règlent formule par formule, dans l'onglet <button type="button" class="lien" id="vers-formules">Jeux, cartes et formules</button>.</p>
             <div class="champ"><label for="tours_gratuits">Cartes offertes avant paiement</label><span class="unite"><input id="tours_gratuits" type="number" min="0" max="20" step="1" inputmode="numeric" /><i>cartes</i></span></div>
             <label class="bascule ligne"><input id="qr_sumup_actif" type="checkbox" /><span><b>Paiement par QR code SumUp</b><small>Le client règle sur son propre téléphone.</small></span></label>
+            <label class="bascule"><input id="tpe_solo_actif" type="checkbox" /><span><b>Lecteur physique SumUp Solo</b><small>Le montant s'affiche sur le lecteur posé près de la borne.</small><small id="solo-etat"></small></span></label>
             <label class="bascule"><input id="code_caisse_actif" type="checkbox" /><span><b>Paiement auprès de l'équipe</b><small>Code caisse sur la borne et téléphone de l'équipe.</small></span></label>
-            <label class="bascule"><input id="coffret_anime" type="checkbox" /><span><b>Ouverture animée du coffret</b><small>À couper si la tablette ralentit.</small></span></label>
+            <label class="bascule"><input id="coffret_anime" type="checkbox" /><span><b>Ouverture animée des coffrets</b><small>À couper si la tablette ralentit.</small></span></label>
           </section>
 
           <section id="discretion">
@@ -83,10 +102,11 @@
 
           <section id="credits">
             <h2>Crédits IA</h2>
-            <p class="intro">Limites par heure pour une même connexion. Sur une journée, toutes connexions réunies, la borne s'arrête à douze fois ces chiffres.</p>
-            <div class="champ"><label for="dictees_par_heure">Dictées au micro</label><span class="unite"><input id="dictees_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span></div>
-            <div class="champ"><label for="questions_par_heure">Questions au Djinn</label><span class="unite"><input id="questions_par_heure" type="number" min="10" max="1000" step="1" inputmode="numeric" /><i>par heure</i></span></div>
-            <div class="champ"><label for="voix_par_heure">Réponses lues à voix haute</label><span class="unite"><input id="voix_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span><small>Au-delà, le Djinn répond par écrit.</small></div>
+            <p class="intro">Chaque chiffre est un <strong>nombre maximum d'appels à l'IA par heure</strong>, pour une même connexion Internet : en pratique, votre borne. Ce n'est pas une dépense prévue, c'est un garde-fou. Sur une journée, toutes connexions réunies, le Djinn s'arrête à douze fois ce nombre.</p>
+            <div class="champ credit"><label for="dictees_par_heure">Dictées au micro</label><span class="unite"><input id="dictees_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span><div class="cout" id="cout-dictees_par_heure"></div><small>Au-delà, le client écrit au clavier.</small></div>
+            <div class="champ credit"><label for="questions_par_heure">Questions au Djinn</label><span class="unite"><input id="questions_par_heure" type="number" min="10" max="1000" step="1" inputmode="numeric" /><i>par heure</i></span><div class="cout" id="cout-questions_par_heure"></div><small>Au-delà, le Djinn demande de patienter. Les horoscopes comptent aussi.</small></div>
+            <div class="champ credit"><label for="voix_par_heure">Réponses lues à voix haute</label><span class="unite"><input id="voix_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span><div class="cout" id="cout-voix_par_heure"></div><small>Au-delà, le Djinn répond par écrit.</small></div>
+            <p class="aide large">Estimations hors taxes, d'après les tarifs publics d'OpenRouter et d'OpenAI relevés le 1er janvier 2027. La facture réelle dépend de la longueur des échanges.</p>
           </section>
         </form>
 
@@ -98,10 +118,38 @@
             <button type="submit" class="btn">Changer le code</button>
           </section>
         </form>
+
+        <form id="form-solo" novalidate>
+          <section id="lecteur">
+            <h2>Lecteur SumUp Solo</h2>
+            <p class="intro">Le choix du lecteur agit tout de suite. Pour en associer un nouveau : sur le Solo, déconnectez le compte, puis ouvrez Connexions, API, Connecter. Il affiche un code, valable 5 minutes.</p>
+            <div class="champ"><label for="solo-choix">Lecteur de la borne</label><select id="solo-choix"></select></div>
+            <div class="champ"><label for="solo-code">Associer un nouveau lecteur</label><input id="solo-code" maxlength="11" autocomplete="off" autocapitalize="characters" placeholder="Code affiché par le Solo" /><p class="erreur" id="solo-erreur" role="alert"></p></div>
+            <button type="submit" class="btn">Associer</button>
+          </section>
+        </form>
       </div>
     </div>
 
-    <footer>
+    <div class="catalogue hidden" id="onglet-catalogue" role="tabpanel" aria-labelledby="tab-catalogue">
+      <p class="avis"><strong>Chaque enregistrement agit tout de suite sur la vraie boutique.</strong> Un nouveau jeu, une nouvelle formule ou une nouvelle carte commence masqué&nbsp;: affichez-le quand il est prêt. Rien ne s'efface, et un accès déjà vendu garde ses jeux.</p>
+      <p class="erreur" id="catalogue-erreur" role="alert"></p>
+      <p id="catalogue-etat" class="confirme" role="status"></p>
+      <section id="cat-jeux"><div class="tete"><h2>Jeux</h2><button type="button" class="btn" data-nouveau="jeux">Nouveau jeu</button></div><p class="intro">Dans l'ordre du menu de la borne.</p><ol class="lignes" id="liste-jeux"></ol></section>
+      <section id="cat-formules"><div class="tete"><h2>Formules de vente</h2><button type="button" class="btn" data-nouveau="formules">Nouvelle formule</button></div><p class="intro">Une formule ouvre un ou plusieurs jeux, à son prix. Le client paie toujours le prix TTC.</p><ol class="lignes" id="liste-formules"></ol></section>
+      <section id="cat-taux"><div class="tete"><h2>Taux de TVA</h2><button type="button" class="btn" data-nouveau="taux">Nouveau taux</button></div><p class="intro">À faire confirmer par votre comptable pour chaque formule.</p><ol class="lignes" id="liste-taux"></ol></section>
+      <section id="cat-cartes"><div class="tete"><h2>Cartes</h2><button type="button" class="btn" data-nouveau="cartes">Nouvelle carte</button></div><p class="intro" id="cartes-compte"></p>
+        <div class="filtres">
+          <input type="search" id="filtre-texte" placeholder="Chercher un mot ou un numéro" aria-label="Chercher une carte" />
+          <select id="filtre-paquet" aria-label="Paquet"></select>
+          <select id="filtre-niveau" aria-label="Niveau"><option value="">Tous les niveaux</option><option value="Tendre">Tendre</option><option value="Complice">Complice</option><option value="Audacieux">Audacieux</option></select>
+          <select id="filtre-type" aria-label="Type"><option value="">Actions et Vérités</option><option value="Action">Actions</option><option value="Verite">Vérités</option></select>
+          <select id="filtre-lieu" aria-label="Où la carte se joue"><option value="">Partout</option><option value="borne">Sur la borne</option><option value="telephone">Téléphone seulement</option><option value="groupe">Jouable en groupe</option><option value="masquee">Masquées</option><option value="revoir">Traductions à revoir</option></select>
+        </div>
+        <ol class="lignes cartes" id="liste-cartes"></ol></section>
+    </div>
+
+    <footer id="pied-reglages">
       <p id="etat" role="status"></p>
       <button type="button" class="btn discret hidden" id="btn-abandonner">Abandonner le brouillon</button>
       <button type="button" class="btn" id="btn-brouillon" disabled>Enregistrer le brouillon</button>
@@ -116,8 +164,27 @@
     <div><button type="button" class="btn" id="confirmation-non">Annuler</button><button type="button" class="btn principal" id="confirmation-oui"></button></div>
   </dialog>
 
+  <dialog id="editeur" class="editeur" aria-labelledby="editeur-titre">
+    <form id="editeur-form" novalidate>
+      <h2 id="editeur-titre"></h2>
+      <div class="editeur-corps">
+        <div class="editeur-champs" id="editeur-champs"></div>
+        <aside class="apercu" id="apercu">
+          <div class="langues" role="group" aria-label="Langue de l'aperçu" id="apercu-langues"></div>
+          <div class="carte-place"><div class="recto" id="apercu-carte"></div></div>
+          <p class="apercu-prix" id="apercu-prix"></p>
+        </aside>
+      </div>
+      <p class="erreur" id="editeur-erreur" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" id="editeur-fermer">Annuler</button><button type="submit" class="btn principal" id="editeur-enregistrer">Enregistrer</button></div>
+    </form>
+  </dialog>
+
   <script src="/accueils.js"></script>
   <script src="/traductions.js"></script>
+  <script src="/admin-apercu.js"></script>
+  <script src="/carte.js"></script>
   <script src="/admin.js"></script>
+  <script src="/admin-catalogue.js"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { FORMULES, JEUX, TAUX } from "./catalogue.mjs";
 import { enVigueur } from "./reglages.mjs";
 import { magasin } from "./temporaire.mjs";
 import { traduireCarte } from "./traductions.mjs";
@@ -22,7 +23,7 @@ export async function supabase(chemin, { delai = 4000, ...options } = {}) {
     headers: { apikey: cle, Authorization: `Bearer ${cle}`, ...options.headers },
     signal: AbortSignal.timeout(delai)
   });
-  if (!res.ok) throw new Error(`Supabase, table ${chemin.split("?")[0]} : statut ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`Supabase, table ${chemin.split("?")[0]} : statut ${res.status}`), { statut: res.status });
   return res.json();
 }
 
@@ -37,8 +38,8 @@ async function lire() {
   try {
     /* Les réglages d'abord : une carte modifiée pendant la lecture porte alors une version plus récente, et sera relue */
     const [reglages] = await table("config_djinn");
-    const [cartes, guides] = await Promise.all([table("cartes_jeux"), table("guides_experts", "id,titre,theme,contenu")]);
-    memoire = { donnees: { cartes, reglages, guides }, jusque: maintenant + FRAICHEUR_MS, verifie: maintenant };
+    const [cartes, guides, jeux, formules, taux] = await Promise.all([table("cartes_jeux"), table("guides_experts", "id,titre,theme,contenu"), table("jeux"), table("formules"), table("taux_tva")]);
+    memoire = { donnees: { cartes, reglages, guides, jeux, formules, taux }, jusque: maintenant + FRAICHEUR_MS, verifie: maintenant };
     await copie().setJSON("derniere", memoire.donnees).catch((err) => console.warn("Copie de secours non enregistrée :", err.message));
   } catch (err) {
     const donnees = memoire?.donnees || await copie().get("derniere", { type: "json" }).catch(() => null);
@@ -62,38 +63,15 @@ async function aJour() {
 export async function boutique() {
   await (lecture ||= aJour().then((bon) => bon || lire()).finally(() => { lecture = null; }));
   const { donnees } = memoire;
-  return { ...donnees, reglages: enVigueur(donnees.reglages) };
+  /* Une copie de secours d'avant l'étape 3 n'a ni jeux ni formules : ceux d'origine les remplacent */
+  return { jeux: JEUX, formules: FORMULES, taux: TAUX, ...donnees, reglages: enVigueur(donnees.reglages) };
 }
 
 /* Après un enregistrement dans /admin : la prochaine lecture repart de Supabase */
 export const oublier = () => { if (memoire) memoire.jusque = 0; };
 
-/* ================= QUI VOIT QUOI ================= */
-/* Écran public : ni Audacieuses, ni ces deux Complices (main guidée, effeuillage). */
-const TELEPHONE_SEUL = new Set([52, 55]);
-/* Les poppers ont une contre-indication médicale : jamais sous forme de jeu. */
-const jouable = (c) => !/poppers/i.test(`${c.texte} ${c.suggestion_boutique}`);
-const pourGroupe = (c) => c.public_cible === "groupe";
-/* Cartes à deux qui se jouent aussi en groupe : des questions qui ne supposent aucun partenaire. */
-const A_DEUX = /partenaire|couple|à deux|ensemble|notre|rencontre|séparés|l'autre|chambre|petit-déjeuner|\blui\b|vos ébats|vous deviez/i;
-
-export const cartesTelephone = (cartes) => cartes.filter((c) => jouable(c) && !pourGroupe(c));
-export const cartesBorne = (cartes) => cartesTelephone(cartes).filter((c) => c.niveau !== "Audacieux" && !TELEPHONE_SEUL.has(c.id));
-export const cartesSoiree = (cartes) => cartes.filter((c) => jouable(c) && pourGroupe(c));
-export const cartesSoireeAppoint = (cartes) => cartesTelephone(cartes).filter((c) => c.type === "Verite" && !A_DEUX.test(c.texte));
-
-/* Seules cartes remises sans paiement : une Action et une Vérité par sens, les plus tendres. */
-export function vitrine(cartes) {
-  const choisies = new Map();
-  for (const c of cartesBorne(cartes).sort((a, b) => (b.niveau === "Tendre") - (a.niveau === "Tendre"))) {
-    const cle = `${c.sens_ou_zone}-${c.type}`;
-    if (!choisies.has(cle)) choisies.set(cle, c);
-  }
-  return [...choisies.values()];
-}
-
 /* Les trois langues partent ensemble : le client change de drapeau en pleine partie, même sans réseau */
 export const publier = (c) => ({
   id: c.id, niveau: c.niveau, type: c.type, sens: c.sens_ou_zone, texte: c.texte, duree: c.duree_sec || 0,
-  boutique: c.suggestion_boutique || "", langues: traduireCarte(c)
+  boutique: c.suggestion_boutique || "", paquet: c.paquet ?? "Classique", langues: traduireCarte(c)
 });

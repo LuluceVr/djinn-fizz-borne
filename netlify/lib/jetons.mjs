@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /* Jetons signés : « type.échéance.contenu.signature ». Impossibles à fabriquer ou à prolonger sans UNLOCK_SECRET.
    Types : u = borne déverrouillée, d = jeu complet sur téléphone, s = main secrète de Soirée,
    p = paiement suivi par la borne, r = retour du téléphone qui a payé,
-   t = montant envoyé au téléphone de l'équipe, c = téléphone de l'équipe connecté. */
+   t = montant envoyé au téléphone de l'équipe, c = téléphone de l'équipe connecté, l = lecteur SumUp Solo. */
 const secondes = () => Math.floor(Date.now() / 1000);
 
 export function empreinte(texte) {
