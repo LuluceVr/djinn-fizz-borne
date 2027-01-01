@@ -26,6 +26,11 @@
       <h2 id="porte-titre"></h2>
       <p>Ces cartes sont réservées aux adultes. Trouvez un coin tranquille : elles ne regardent que vous.</p>
       <button type="button" class="btn" id="btn-majeur">J'ai 18 ans ou plus</button>
+      <div class="drapeaux" id="drapeaux" role="group" aria-label="Langue de l'écran">
+        <button type="button" data-langue="fr" lang="fr" aria-label="Français" aria-pressed="true"><svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#fff" d="M0 0h60v40H0z"/><path fill="#1f3a93" d="M0 0h20v40H0z"/><path fill="#e1343f" d="M40 0h20v40H40z"/></svg></button>
+        <button type="button" data-langue="en" lang="en" aria-label="English" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#1f3a7a" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="m0 0 60 40M60 0 0 40"/><path stroke="#cf2438" stroke-width="3" d="m0 0 60 40M60 0 0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#cf2438" stroke-width="8" d="M30 0v40M0 20h60"/></svg></button>
+        <button type="button" data-langue="es" lang="es" aria-label="Español" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#c3202f" d="M0 0h60v40H0z"/><path fill="#fbc531" d="M0 10h60v20H0z"/></svg></button>
+      </div>
     </section>
 
     <section data-vue="main" class="hidden">
@@ -74,6 +79,8 @@
   <footer><a href="/a2i.html">Designed &amp; powered by <img src="/images/a2i-lettres.svg" alt="A²i" width="34" height="31" /></a></footer>
   <script src="/vendor/qrcode-generator-2.0.4.js"></script>
   <script src="/qr.js"></script>
+  <script src="/traductions.js"></script>
+  <script src="/langue.js"></script>
   <script src="/carte.js"></script>
   <script src="/main.js"></script>
 </body>

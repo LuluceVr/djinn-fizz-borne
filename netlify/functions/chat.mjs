@@ -1,17 +1,31 @@
 import { boutique } from "../lib/cartes.mjs";
+import { LANGUES, langueValide } from "../lib/langues.mjs";
 
 const POPPERS_WARNING = "⚠️ Contre-indication absolue : ne jamais associer les poppers à un traitement contre les troubles de l'érection (Viagra, Cialis, Levitra) ni à un médicament cardiovasculaire ou hypotenseur, risque grave de chute de tension.";
+
+/* Le même rappel, dans la langue de l'écran. Les termes contrôlent qu'une réponse le contient vraiment. */
+const RAPPELS = {
+  fr: { texte: POPPERS_WARNING, termes: [/viagra/i, /cialis/i, /levitra/i, /cardiovasculaire/i, /hypotenseur/i] },
+  en: {
+    texte: "⚠️ Absolute contraindication: never combine poppers with erectile dysfunction treatments (Viagra, Cialis, Levitra) or with cardiovascular or blood-pressure-lowering medication: serious risk of a dangerous drop in blood pressure.",
+    termes: [/viagra/i, /cialis/i, /levitra/i, /cardiovascular/i, /blood[- ]pressure/i]
+  },
+  es: {
+    texte: "⚠️ Contraindicación absoluta: no combine nunca los poppers con tratamientos para la disfunción eréctil (Viagra, Cialis, Levitra) ni con medicamentos cardiovasculares o hipotensores: riesgo grave de bajada brusca de la tensión.",
+    termes: [/viagra/i, /cialis/i, /levitra/i, /cardiovascular/i, /hipotensor/i]
+  }
+};
 
 const SYSTEM_PROMPTS = {
   animateur: `Tu es Djinn Fizz, un génie charismatique, chaleureux, drôle et élégant qui anime un studio photo cinéma dans une boutique love-store chic.
 Règles strictes :
-- Réponds toujours en français en 2 à 3 phrases courtes maximum (lecture rapide sur borne tactile).
+- Réponds en 2 à 3 phrases courtes maximum (lecture rapide sur borne tactile).
 - Sois complice, enthousiaste et taquin avec classe, jamais vulgaire.
 - Quand le client choisit une affiche ou révèle son affiche générée, fais une critique cinéma pleine d'humour comme s'il était la star d'un blockbuster.`,
 
   professeur: `Tu es Professeur Djinn, le conseiller bien-être et intimité d'une boutique love-store élégante. Tu es bienveillant, rassurant, professionnel, sans jugement et pédagogue.
 Règles strictes de forme :
-- Réponds en français en 2 à 4 phrases courtes et claires maximum (adaptées à un écran tactile de borne). Le rappel de sécurité poppers (section 3) s'ajoute à ce maximum et n'est jamais sacrifié pour faire court.
+- Réponds en 2 à 4 phrases courtes et claires maximum (adaptées à un écran tactile de borne). Le rappel de sécurité poppers (section 3) s'ajoute à ce maximum et n'est jamais sacrifié pour faire court.
 - Ne submerge jamais le client : propose 1 ou 2 pistes concrètes maximum, puis pose une question ouverte douce si besoin d'affiner.
 - Adopte toujours un ton élégant, décomplexé et chaleureux.
 
@@ -44,19 +58,24 @@ Base de connaissances expertes à appliquer avec précision :
 
   voyant: `Tu es Djinn Astral, un voyant mystique, théâtral et espiègle dans un love-store chic.
 Règles strictes :
-- Réponds en français en 2 à 3 phrases courtes maximum.
+- Réponds en 2 à 3 phrases courtes maximum.
 - Prédis une soirée romantique, sensuelle ou coquine pleine d'humour selon le signe astrologique du visiteur, en glissant subtilement une idée d'ambiance ou d'accessoire.`
 };
 
-const POPPERS_TOPIC = /poppers?|amyl|propyl|pentyl|hexyl|butyl/i;
-const WARNING_TERMS = [/viagra/i, /cialis/i, /levitra/i, /cardiovasculaire/i, /hypotenseur/i];
+const POPPERS_TOPIC = /poppers?|amyl|propyl|pentyl|hexyl|butyl|\b(?:iso)?(?:am|prop|pent|hex|but)ilo\b/i;
 
 /* Les guides de la boutique (Supabase) complètent la base du Professeur. S'ils sont injoignables, il répond avec la sienne. */
-async function consignes(persona) {
+const consigneLangue = (langue) => `
+
+LANGUE : le client a choisi le ${LANGUES[langue]}. Réponds entièrement en ${LANGUES[langue]}, rappel de sécurité compris.${langue === "es" ? " Dis « usted », jamais « tú »." : ""} Seule exception : si son dernier message est clairement écrit dans une autre langue, réponds dans la sienne.${langue === "fr" ? "" : `
+Rappel sur les poppers à employer en ${LANGUES[langue]} : « ${RAPPELS[langue].texte} »`}`;
+
+async function consignes(persona, langue) {
   const base = SYSTEM_PROMPTS[persona] || SYSTEM_PROMPTS.animateur;
-  if (persona !== "professeur") return base;
+  const fin = consigneLangue(langue);
+  if (persona !== "professeur") return base + fin;
   const guides = await boutique().then((b) => b.guides, () => []);
-  if (!guides.length) return base;
+  if (!guides.length) return base + fin;
   return `${base}
 
 GUIDES DE LA BOUTIQUE (documents de référence : utilise leurs connaissances, les règles ci-dessus restent prioritaires) :
@@ -65,14 +84,22 @@ ${guides.map((g) => `=== ${g.titre} (${g.theme}) ===\n${g.contenu}`).join("\n\n"
 
 RAPPELS PRIORITAIRES :
 - 2 à 4 phrases courtes. Tu n'as sous les yeux ni le catalogue ni les prix : ne cite jamais de marque, de prix ni de total, et invite à demander à l'équipe en boutique.
-- Au moindre mot sur les poppers, ajoute toujours : « ${POPPERS_WARNING} »`;
+- Au moindre mot sur les poppers, ajoute toujours : « ${POPPERS_WARNING} »${fin}`;
 }
 
 // Le modèle peut oublier la consigne du prompt : on garantit ici le rappel de sécurité.
-function ensurePoppersWarning(persona, message, reply) {
+export function ensurePoppersWarning(persona, message, reply, langue) {
   if (persona !== "professeur" || !POPPERS_TOPIC.test(message + " " + reply)) return reply;
-  return WARNING_TERMS.every((term) => term.test(reply)) ? reply : `${reply} ${POPPERS_WARNING}`;
+  /* La réponse peut être dans une autre langue que celle de l'écran : n'importe lequel des trois rappels complets suffit */
+  const present = Object.values(RAPPELS).some(({ termes }) => termes.every((terme) => terme.test(reply)));
+  return present ? reply : `${reply} ${RAPPELS[langue].texte}`;
 }
+
+const SANS_REPONSE = {
+  fr: "Les astres murmurent un instant, reformulez votre envie !",
+  en: "The stars are whispering for a moment. Could you rephrase your wish?",
+  es: "Los astros susurran un instante. ¿Puede repetir su deseo de otra forma?"
+};
 
 const VOICES = {
   animateur: "onyx",
@@ -120,6 +147,7 @@ export default async (req) => {
   }
 
   const persona = payload?.persona;
+  const langue = langueValide(payload?.langue);
   const message = typeof payload?.message === "string" ? payload.message.trim() : "";
   const history = Array.isArray(payload?.history) ? payload.history : [];
   // La synthèse vocale est facturée à chaque réponse : elle n'est appelée que si la borne la demande.
@@ -153,7 +181,7 @@ export default async (req) => {
       body: JSON.stringify({
         model: "openai/gpt-4o-mini",
         messages: [
-          { role: "system", content: await consignes(persona) },
+          { role: "system", content: await consignes(persona, langue) },
           ...history.slice(-8),
           { role: "user", content: message }
         ],
@@ -168,8 +196,8 @@ export default async (req) => {
     }
 
     const chatData = await chatResponse.json();
-    const answer = chatData.choices?.[0]?.message?.content?.trim() || "Les astres murmurent un instant, reformulez votre envie !";
-    const reply = ensurePoppersWarning(persona, message, answer);
+    const answer = chatData.choices?.[0]?.message?.content?.trim() || SANS_REPONSE[langue];
+    const reply = ensurePoppersWarning(persona, message, answer, langue);
     const audioBase64 = voiceRequested && openaiKey ? await synthesizeSpeech(reply, persona, openaiKey) : null;
 
     return Response.json({ reply, audioBase64 });

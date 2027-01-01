@@ -3,7 +3,10 @@ const Grimoire = (() => {
   "use strict";
   const SENS = { Toucher: "Toucher", Ouie: "Ouïe", Vue: "Vue", Odorat: "Odorat", Gout: "Goût" };
   const TYPES = { Verite: "Vérité", Action: "Action" };
-  const element = (balise, classe, texte = "") => Object.assign(document.createElement(balise), { className: classe, textContent: texte });
+  const element = (balise, classe, texte = "", valeurs) => ecrire(Object.assign(document.createElement(balise), { className: classe }), texte, valeurs);
+
+  /* Échéance affichée, telle que le serveur l'a signée dans le jeton : « samedi 18:40 ». Lecture seule : la modifier ici ne prolonge rien. */
+  const echeance = (jeton) => parseInt(jeton.split(".")[1], 36) * 1000;
 
   /* « niveau-tendre », « sens-toucher »… : dessins de images/grimoire.svg, à la couleur du texte */
   function icone(nom) {
@@ -16,8 +19,10 @@ const Grimoire = (() => {
     return svg;
   }
 
+  const affichees = new WeakMap(); /* carte montrée par chaque face, pour la réécrire dans une autre langue */
   function recto(face, carte, titre = "") {
-    const { length } = carte.texte;
+    affichees.set(face, [carte, titre]);
+    const { texte } = Langue.carte(carte), { length } = texte;
     face.dataset.niveau = carte.niveau;
     face.dataset.longueur = length <= 80 ? "court" : length <= 120 ? "moyen" : "long";
     face.toggleAttribute("data-pied", carte.duree > 0); /* place du sablier sur téléphone */
@@ -26,10 +31,16 @@ const Grimoire = (() => {
     const medaillon = element("div", "recto-medaillon");
     medaillon.append(icone(`sens-${carte.sens.toLowerCase()}`));
     face.replaceChildren(rang, medaillon, element("p", "recto-sens", SENS[carte.sens] || carte.sens),
-      element("p", "recto-texte", carte.texte.replace(/ ([!?:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0")));
-    if (carte.duree) face.append(element("p", "recto-duree", `${carte.duree} secondes`));
+      element("p", "recto-texte", "{texte}", { texte }));
+    if (carte.duree) face.append(element("p", "recto-duree", "{n} secondes", { n: carte.duree }));
     face.scrollTop = 0;
   }
+  Langue.surChangement(() => document.querySelectorAll(".recto").forEach((face) => {
+    if (!face.firstChild || !affichees.has(face)) return;
+    const pied = face.hasAttribute("data-pied");
+    recto(face, ...affichees.get(face));
+    face.toggleAttribute("data-pied", pied);
+  }));
 
   /* ================= SABLIER ================= */
   const VERRE = "M19 14H61C61 40 43 49 43 60C43 71 61 80 61 106H19C19 80 37 71 37 60C37 49 19 40 19 14Z";
@@ -51,8 +62,8 @@ const Grimoire = (() => {
     function poser(etat, grand, petit) {
       bouton.dataset.etat = etat;
       bouton.classList.remove("presse");
-      chiffres.textContent = grand;
-      consigne.textContent = petit;
+      ecrire(chiffres, grand);
+      ecrire(consigne, petit);
     }
     function arreter() {
       clearInterval(battement);
@@ -71,7 +82,7 @@ const Grimoire = (() => {
         const reste = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
         if (reste === affiche) return;
         affiche = reste;
-        chiffres.textContent = `${reste}\u202fs`;
+        ecrire(chiffres, `${reste}\u202fs`);
         bouton.classList.toggle("presse", reste <= 5);
         if (reste) return tic();
         arreter();
@@ -90,5 +101,5 @@ const Grimoire = (() => {
     };
   }
 
-  return { recto, icone, sablier };
+  return { recto, icone, sablier, echeance };
 })();
