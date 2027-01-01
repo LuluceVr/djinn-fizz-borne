@@ -624,17 +624,18 @@ const Jeux = (() => {
   });
 
   const caisse = $("caisse-dialog");
+  const CHIFFRES = 6;
   let code = "";
   let envoi = false;
   function peindreCode() {
-    $("caisse-points").textContent = "●".repeat(code.length) || "–";
-    $("caisse-valider").disabled = envoi || code.length < 4;
+    $("caisse-points").textContent = "●".repeat(code.length) + "○".repeat(CHIFFRES - code.length);
+    $("caisse-valider").disabled = envoi || code.length !== CHIFFRES;
   }
   $("pave").append(...["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((t) => {
     if (!t) return document.createElement("span");
     const b = bouton(t, () => {
       if (envoi) return;
-      code = t === "⌫" ? code.slice(0, -1) : (code + t).slice(0, 8);
+      code = t === "⌫" ? code.slice(0, -1) : (code + t).slice(0, CHIFFRES);
       peindreCode();
     });
     if (t === "⌫") b.setAttribute("aria-label", "Effacer");
