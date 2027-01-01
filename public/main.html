@@ -8,6 +8,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Vos cartes — Djinn Fizz</title>
   <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/carte.css" />
   <link rel="stylesheet" href="/main.css" />
 </head>
 <body>
@@ -39,20 +40,41 @@
       </div>
       <div class="pile" id="pile"></div>
       <p class="vide hidden" id="vide"></p>
+      <p class="prolonger hidden" id="prolonger" role="status"></p>
       <button type="button" class="btn hidden" id="btn-tirer">Tirer une carte</button>
+      <div class="suite">
+        <button type="button" class="discret hidden" id="btn-rejouer">Nouvelle partie</button>
+        <button type="button" class="discret hidden" id="btn-soiree">Distribuer une Soirée, de 3 à 6</button>
+      </div>
     </section>
   </main>
 
-  <dialog id="grande" aria-labelledby="g-entete">
-    <p class="entete" id="g-entete"></p>
-    <p class="texte" id="g-texte"></p>
-    <button type="button" class="chrono hidden" id="g-chrono"></button>
-    <p class="boutique" id="g-boutique"></p>
-    <button type="button" class="btn" id="g-jouer">🎯 Jouer / Défausser cette carte</button>
-    <button type="button" class="lien" id="g-fermer">La garder pour plus tard</button>
+  <dialog id="grande" class="carte-ouverte" aria-label="Votre carte">
+    <div class="carte-scene"><div class="carte-place"><div class="recto" id="g-recto" aria-live="polite"></div></div>
+      <div class="carte-cote"><button type="button" class="sablier hidden" id="g-sablier"></button></div></div>
+    <p class="prolonger" id="g-boutique"></p>
+    <div class="actions"><button type="button" class="discret" id="g-fermer"></button><button type="button" class="btn" id="g-jouer"></button></div>
+  </dialog>
+
+  <dialog id="rejouer-dialog" aria-labelledby="rejouer-titre">
+    <h2 id="rejouer-titre"></h2>
+    <p id="rejouer-texte"></p>
+    <div class="actions"><button type="button" class="discret" id="rejouer-non">Annuler</button><button type="button" class="btn" id="rejouer-oui">Nouvelle partie</button></div>
+  </dialog>
+
+  <dialog id="soiree-dialog" aria-labelledby="soiree-titre">
+    <h2 id="soiree-titre"></h2>
+    <div class="joueurs" id="soiree-joueurs" role="group" aria-label="Nombre de joueurs"></div>
+    <canvas class="hidden" id="soiree-qr" role="img" aria-label="QR code de la main secrète"></canvas>
+    <p id="soiree-texte" role="status"></p>
+    <a class="discret hidden" id="soiree-ici" target="_blank" rel="noopener">C'est ma main : l'ouvrir ici</a>
+    <div class="actions"><button type="button" class="discret" id="soiree-fermer">Fermer</button><button type="button" class="btn" id="soiree-suite"></button></div>
   </dialog>
 
   <footer><a href="/a2i.html">Designed &amp; powered by <img src="/images/a2i-lettres.svg" alt="A²i" width="34" height="31" /></a></footer>
+  <script src="/vendor/qrcode-generator-2.0.4.js"></script>
+  <script src="/qr.js"></script>
+  <script src="/carte.js"></script>
   <script src="/main.js"></script>
 </body>
 </html>

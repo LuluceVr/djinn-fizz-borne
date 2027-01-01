@@ -1,8 +1,10 @@
 /* Garde la page mobile (et elle seule) sur le téléphone : elle se rouvre sans réseau. Les cartes n'y sont pas :
    elles sont dans la mémoire de la page, effacées à leur échéance. */
-const RESERVE = "djinn-main-v1";
+const RESERVE = "djinn-main-v2";
 const PAGE = "/main.html";
-const FICHIERS = [PAGE, "/main.css", "/main.js", "/fonts/lora.woff2", "/images/astrolabe.svg", "/images/a2i-lettres.svg", "/images/a2i.svg", "/images/portrait-animateur.jpg"];
+const FICHIERS = [PAGE, "/main.css", "/carte.css", "/main.js", "/carte.js", "/qr.js", "/vendor/qrcode-generator-2.0.4.js", "/fonts/lora.woff2",
+  "/images/grimoire.svg", "/images/cartes/dos.svg", "/images/cartes/embleme.webp", "/images/cartes/tendre.svg", "/images/cartes/complice.svg", "/images/cartes/audacieux.svg",
+  "/images/a2i-lettres.svg", "/images/a2i.svg", "/images/portrait-animateur.jpg"];
 
 /* Une réponse issue d'une redirection serait refusée à l'ouverture de la page : on en garde une copie simple */
 const simple = async (res) => (res.redirected ? new Response(await res.blob(), { headers: { "Content-Type": res.headers.get("Content-Type") } }) : res);

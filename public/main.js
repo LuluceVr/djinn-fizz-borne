@@ -11,11 +11,10 @@
   let prenom = "";
   try { prenom = decodeURIComponent(prenomBrut).slice(0, 20); } catch { /* adresse abîmée : sans prénom */ }
 
-  let jeu = null; /* { sorte, fin, cartes, jouees: [numéros] } */
+  let jeu = null; /* { sorte, fin, cartes, jouees: [numéros], distribuees: [numéros des cartes de Soirée] } */
   let pile = "main";
   let niveau = "Tendre";
   let carte = null;
-  let battement = null;
 
   /* ================= MÉMOIRE DU TÉLÉPHONE ================= */
   const enregistrer = () => { try { localStorage.setItem(PREFIXE + jeton, JSON.stringify(jeu)); } catch { /* navigation privée : la page suffit */ } };
@@ -40,7 +39,7 @@
   }
   const perime = () => {
     try { localStorage.removeItem(PREFIXE + jeton); } catch { /* stockage bloqué */ }
-    if ($("grande").open) $("grande").close();
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
     jeu = null;
     dire("Ces cartes ont rejoint la lampe : elles vivent 24 heures. Le Djinn vous en redonnera en boutique.");
   };
@@ -76,7 +75,7 @@
   function vignette(c, i, jouee) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = jouee ? "dos jouee" : "dos";
+    b.className = jouee ? "jouee" : "dos verso";
     b.style.setProperty("--i", i);
     b.append(
       Object.assign(document.createElement("strong"), { textContent: TYPES[c.type] }),
@@ -104,6 +103,10 @@
         : restent.length ? "" : "Main vide : vous avez tout joué. Bravo !";
     $("vide").textContent = vide;
     $("vide").classList.toggle("hidden", !vide);
+    $("prolonger").classList.add("hidden");
+    $("btn-rejouer").classList.toggle("hidden", !jeu.jouees.length);
+    $("btn-rejouer").textContent = duo ? "Nouvelle partie" : "Reprendre mes 5 cartes";
+    $("btn-soiree").classList.toggle("hidden", !duo);
   }
   document.querySelectorAll("[data-pile]").forEach((b) => b.addEventListener("click", () => { pile = b.dataset.pile; peindre(); }));
   document.querySelectorAll("[data-niveau]").forEach((b) => b.addEventListener("click", () => { niveau = b.dataset.niveau; peindre(); }));
@@ -117,38 +120,106 @@
     if (jeu.fin <= Date.now()) return perime();
     carte = c;
     const jouee = jeu.jouees.includes(c.id);
-    $("g-entete").textContent = `${c.niveau} · ${TYPES[c.type]} · ${SENS[c.sens] || c.sens}`;
-    $("g-texte").textContent = c.texte.replace(/ ([!?:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
-    $("g-boutique").textContent = c.boutique ? `En boutique : ${c.boutique}` : "";
-    $("g-chrono").classList.toggle("hidden", !c.duree);
-    $("g-chrono").textContent = `Lancer le chrono · ${c.duree} s`;
-    $("g-chrono").disabled = false;
-    $("g-jouer").textContent = jouee ? "Reprendre cette carte" : "🎯 Jouer / Défausser cette carte";
-    $("g-fermer").textContent = jouee ? "Fermer" : "La garder pour plus tard";
+    Grimoire.recto($("g-recto"), c);
+    sablier.preparer(jouee ? 0 : c.duree);
+    $("g-recto").toggleAttribute("data-pied", !jouee && c.duree > 0);
+    $("g-boutique").textContent = jouee && c.boutique ? `En boutique : ${c.boutique}` : "";
+    $("g-boutique").classList.toggle("hidden", !$("g-boutique").textContent);
+    $("g-jouer").textContent = jouee ? "Reprendre" : "Jouer, défausser";
+    $("g-fermer").textContent = jouee ? "Fermer" : "Plus tard";
     $("grande").showModal();
   }
+  const sablier = Grimoire.sablier($("g-sablier"), { gong: () => navigator.vibrate?.([120, 60, 220]) });
   $("g-jouer").addEventListener("click", () => {
-    jeu.jouees = jeu.jouees.includes(carte.id) ? jeu.jouees.filter((id) => id !== carte.id) : [...jeu.jouees, carte.id];
+    const reprise = jeu.jouees.includes(carte.id);
+    jeu.jouees = reprise ? jeu.jouees.filter((id) => id !== carte.id) : [...jeu.jouees, carte.id];
     enregistrer();
     $("grande").close();
     peindre();
+    if (reprise || !carte.boutique) return;
+    $("prolonger").textContent = `Pour prolonger, en boutique : ${carte.boutique}`;
+    $("prolonger").classList.remove("hidden");
   });
   $("g-fermer").addEventListener("click", () => $("grande").close());
-  $("grande").addEventListener("close", () => clearInterval(battement));
+  $("grande").addEventListener("close", () => sablier.arreter());
 
-  $("g-chrono").addEventListener("click", () => {
-    const fin = Date.now() + carte.duree * 1000;
-    $("g-chrono").disabled = true;
-    const battre = () => {
-      const reste = Math.ceil((fin - Date.now()) / 1000);
-      $("g-chrono").textContent = reste > 0 ? `${reste} s` : "Gong ! C'est terminé.";
-      if (reste > 0) return;
-      clearInterval(battement);
-      navigator.vibrate?.([120, 60, 220]);
-    };
-    clearInterval(battement);
-    battement = setInterval(battre, 200);
-    battre();
+  /* ================= NOUVELLE PARTIE ================= */
+  /* Les cartes reviennent dans la pioche ; l'échéance (jeu.fin) ne bouge pas. Aucun réseau nécessaire. */
+  $("btn-rejouer").addEventListener("click", () => {
+    const duo = jeu.sorte === "duo", fin = new Date(jeu.fin).toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+    $("rejouer-titre").textContent = duo ? "Remélanger toutes les cartes ?" : "Reprendre vos 5 cartes ?";
+    $("rejouer-texte").textContent = `${duo ? "Votre défausse retourne dans la pioche." : "Votre défausse revient dans votre main."} Votre accès reste ouvert jusqu'au ${fin}.`;
+    $("rejouer-oui").textContent = duo ? "Nouvelle partie" : "Reprendre";
+    $("rejouer-dialog").showModal();
+  });
+  $("rejouer-non").addEventListener("click", () => $("rejouer-dialog").close());
+  $("rejouer-oui").addEventListener("click", () => {
+    $("rejouer-dialog").close();
+    if (jeu.fin <= Date.now()) return perime();
+    jeu.jouees = [];
+    jeu.distribuees = [];
+    pile = "main";
+    enregistrer();
+    peindre();
+  });
+
+  /* ================= SOIRÉE DISTRIBUÉE PAR CE TÉLÉPHONE ================= */
+  let mains = [], rang = -1, joueurs = 4, enCours = false;
+  const sDialogue = $("soiree-dialog");
+  $("soiree-joueurs").append(...[3, 4, 5, 6].map((n) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: n });
+    b.addEventListener("click", () => { joueurs = n; peindreSoiree(); });
+    return b;
+  }));
+
+  function peindreSoiree(texte = "") {
+    const choix = rang < 0, derniere = rang === mains.length - 1;
+    $("soiree-titre").textContent = choix ? "Combien de joueurs ?" : `Main ${rang + 1} sur ${mains.length}`;
+    $("soiree-joueurs").classList.toggle("hidden", !choix);
+    $("soiree-joueurs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.textContent) === joueurs)));
+    $("soiree-qr").classList.toggle("hidden", choix);
+    $("soiree-ici").classList.toggle("hidden", choix);
+    $("soiree-texte").textContent = texte || (choix ? "Chacun recevra 5 cartes secrètes sur son téléphone, jusqu'à la fin de votre accès." : "Un seul joueur scanne ce QR code, puis passez au suivant.");
+    $("soiree-suite").textContent = choix ? "Distribuer" : derniere ? "Terminé" : "Main suivante";
+    $("soiree-suite").disabled = enCours;
+    if (choix) return QR.effacer($("soiree-qr"));
+    const adresse = `${location.origin}/main.html#${mains[rang]}`;
+    QR.dessiner($("soiree-qr"), adresse, { niveau: "Q" });
+    $("soiree-ici").href = adresse;
+  }
+  $("btn-soiree").addEventListener("click", () => {
+    mains = [];
+    rang = -1;
+    peindreSoiree();
+    sDialogue.showModal();
+  });
+  $("soiree-fermer").addEventListener("click", () => sDialogue.close());
+  sDialogue.addEventListener("close", () => QR.effacer($("soiree-qr")));
+  $("soiree-suite").addEventListener("click", async () => {
+    if (enCours) return;
+    if (rang >= 0) {
+      if (++rang === mains.length) return sDialogue.close();
+      return peindreSoiree();
+    }
+    enCours = true;
+    peindreSoiree("Le Djinn mélange…");
+    let refus = "";
+    try {
+      const res = await fetch("/api/soiree", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jeton, joueurs, deja: jeu.distribuees || [] }) });
+      if (res.status === 403) return perime();
+      if (!res.ok) throw new Error(`statut ${res.status}`);
+      const data = await res.json();
+      mains = data.mains;
+      jeu.distribuees = data.distribuees;
+      enregistrer();
+      rang = 0;
+    } catch (err) {
+      console.error("Distribution :", err.message);
+      refus = "La distribution demande une connexion. Réessayez dans un instant.";
+    } finally {
+      enCours = false;
+      if (sDialogue.open) peindreSoiree(refus);
+    }
   });
 
   /* Un autre QR code scanné dans le même onglet ne change que la fin de l'adresse */
