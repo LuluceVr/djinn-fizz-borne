@@ -8,6 +8,10 @@
   included_files = ["public/affiches/**", "netlify/assets/**"]
   external_node_modules = ["sharp"]
 
+# Photos des produits conseillés : redimensionnées par le réseau d'images de Netlify, depuis le seul fournisseur du catalogue.
+[images]
+  remote_images = ['https://store\.dreamlove\.es/.*']
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"

@@ -31,9 +31,9 @@ Avant le paiement, l'écran annonce la durée vendue (« Accès 24 h sur votre t
 
 Un client qui a payé par QR code SumUp garde aussi la page de retour du paiement sur son téléphone.
 
-### Ce qui reste à aligner à l'étape 3
+### Aligné à l'étape 3
 
-Avec un QR code SumUp, le téléphone qui a payé compte 24 h depuis l'affichage du QR code, et la borne depuis la confirmation : au plus 10 minutes d'écart. Cela se corrige avec l'identifiant de formule, dans le même jeton.
+L'échéance est fixée à l'affichage du QR code ou à l'envoi du montant, avec l'identifiant de la formule, dans le même jeton signé. La borne et le téléphone affichent donc la même heure.
 
 ## 2. Sécurité de /admin
 
@@ -98,9 +98,9 @@ Trois nouvelles tables au lieu de huit.
 - Le journal des modifications est retiré du périmètre.
 - RLS activé partout, sans accès public. Les droits inutiles des rôles publics sont retirés.
 
-**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie. Depuis l'étape 2, elles sont dans `cartes_jeux` pour 124 cartes sur 125 : la n° 68 (poppers) n'est jamais jouée. Elles deviendront modifiables dans `/admin` à l'étape 3.
+**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie. Depuis l'étape 2, elles sont dans `cartes_jeux` pour 124 cartes sur 125 : la n° 68 (poppers) n'est jamais jouée. Elles se modifient dans `/admin` depuis l'étape 3.
 
-Si un texte français change, sa traduction du code n'est plus affichée : la carte reste en français jusqu'à la nouvelle traduction. Une traduction enregistrée dans Supabase n'a pas cette protection : `/admin` devra signaler celles à revoir.
+Si un texte français change, sa traduction du code n'est plus affichée : la carte reste en français jusqu'à la nouvelle traduction. Depuis l'étape 3, une traduction enregistrée dans Supabase a la même protection : `/admin` la marque « à revoir » jusqu'à ce que l'équipe la relise.
 
 **Mono-enseigne.** Aucune colonne `enseigne_id`. Le multi-boutiques, avec isolation complète des données, fera l'objet d'une phase dédiée au moment de la commercialisation.
 
@@ -110,8 +110,8 @@ Si un texte français change, sa traduction du code n'est plus affichée : la ca
 
 | Onglet | Contenu |
 |:--|:--|
-| Jeux et cartes | Jeux, règles, cinq mécaniques, cartes à l'unité, par lot ou en CSV. Alerte au-delà de 156 caractères. Anglais et espagnol proposés par l'IA à l'enregistrement, puis relus. |
-| Formules | Gratuites, ou de 1 à 100 € |
+| Jeux et cartes (fait) | Jeux, règles, cinq mécaniques, cartes à l'unité. 156 caractères au plus. Anglais et espagnol proposés par l'IA à la demande, puis relus. L'import par lot ou en CSV n'est pas fait. |
+| Formules (fait) | De 1 à 100 €, en HT ou en TTC, avec un taux de TVA. Un jeu gratuit se règle sur le jeu. |
 | Visuels | Coffrets, costumes, affiches, animation du coffret oui ou non |
 | Boutique | Enseigne, logo, coordonnées, horaires, services |
 | Cerveau du Djinn | Personnalités, guides, zone d'essai. Jeux et tarifs repris du catalogue. |
@@ -126,7 +126,7 @@ Le tchat a reçu une limite d'appels et un contrôle de l'historique à l'étape
 | Étape | Livré | Recette |
 |:--|:--|:--|
 | 2 (fait) | Base, connexion `/admin`, réglages, propagation, bouton de transfert, verrouillage | Connexion, changement du mot de passe pendant une partie payée |
-| 3 | Jeux, cartes, formules, tirage vérifié | Un vrai paiement, puis une partie complète |
+| 3 (fait) | Jeux, cartes, formules, TVA, lecteur Solo, tirage vérifié | Un vrai paiement, puis une partie complète |
 | 4 | Images, coffrets, costumes, affiches, marque | Vos visuels, puis un faux fichier image refusé |
 | 5 | Cerveau du Djinn | Une série de questions types |
 
@@ -138,8 +138,12 @@ Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 1
 |:--|:--|
 | Partie payée non transférée | Expiration définitive sur la borne à 7 min 30. Ni réouverture, ni fiche côté serveur. |
 | Base de test | Pas de second projet Supabase. Réglages en brouillon, visibles seulement dans les aperçus Netlify, et sauvegarde avant chaque migration (schéma `sauvegarde`). |
-| Dictée | Phrase affichée, envoi après 3 secondes, « Corriger » ou un toucher du champ annule l'envoi. |
+| Dictée | Phrase affichée, puis envoi après un délai réglable dans `/admin` (3 secondes au départ). À 0, rien ne part sans « Oui, c'est ça ». « Corriger », un toucher du champ ou un changement de drapeau annule l'envoi. |
 | Limites anti-abus | Dictée, questions et voix : par minute, par heure et par jour. Réglables dans `/admin`. |
 | Tirages | Formule vérifiée par le serveur **à chaque tirage**. |
 
-**Reste à préciser avant l'étape 3 :** vérifier chaque tirage s'applique-t-il aussi au téléphone ? Dans ce cas, le jeu s'y arrête sans réseau, et la mention « même sans réseau » disparaît. Sinon, le téléphone est vérifié au chargement des cartes et à chaque distribution de Soirée.
+**Vérification de la formule.** Sur la borne, à chaque tirage. Sur le téléphone, au chargement des cartes et à chaque distribution de Soirée : il joue donc toujours sans réseau.
+
+**Compteurs indisponibles.** Si les compteurs anti-abus ne répondent plus, la dictée et la voix sont bloquées, et le tchat garde 20 questions par heure et par serveur en marche.
+
+**Enregistrements du catalogue.** Jeux, formules, taux et cartes changent tout de suite, sans brouillon : une ligne en préparation reste masquée. Rien ne se supprime.

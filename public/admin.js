@@ -1,6 +1,7 @@
-/* Administration : connexion, réglages avec brouillon, code caisse. Aucun secret n'est gardé ici, hormis le jeton signé
+/* Administration : connexion, réglages avec brouillon, code caisse, lecteur Solo. Les jeux, cartes et formules sont dans
+   admin-catalogue.js, qui se sert de « Administration », rendu en bas. Aucun secret n'est gardé ici, hormis le jeton signé
    de la session, oublié à la fermeture de l'onglet. Le serveur revérifie tout. */
-(() => {
+const Administration = (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const SESSION = "djinn_admin_v1";
@@ -38,12 +39,11 @@
     montrer("connexion");
   }
 
-  async function appeler(corps) {
+  /* { error, erreurs } en cas de refus, { ferme } si la session est terminée, sinon la réponse */
+  async function requete(route, corps, methode = corps ? "PUT" : "GET") {
     let res;
     try {
-      res = await fetch("/api/admin/reglages", corps
-        ? { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` }, body: JSON.stringify({ version: serveur.version, ...corps }) }
-        : { headers: { Authorization: `Bearer ${jeton}` } });
+      res = await fetch(route, { method: methode, headers: { ...corps && { "Content-Type": "application/json" }, Authorization: `Bearer ${jeton}` }, body: corps && JSON.stringify(corps) });
     } catch {
       return { error: "Connexion impossible. Vérifiez le réseau, puis réessayez." };
     }
@@ -54,6 +54,7 @@
     }
     return res.ok ? data : { erreurs: {}, ...data, error: data.error || "Trop de demandes. Patientez une minute." };
   }
+  const appeler = (corps) => requete("/api/admin/reglages", corps && { version: serveur.version, ...corps });
 
   $("connexion").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -92,6 +93,69 @@
     expiration = setTimeout(() => fermer("Votre session de 8 heures est terminée. Reconnectez-vous."), fin - Date.now());
     montrer("reglages");
     peindreEtat();
+    lireLecteurs();
+    suites.forEach((f) => f());
+  }
+
+  /* ================= ONGLETS ================= */
+  const suites = []; /* à refaire à chaque connexion */
+  function ouvrirOnglet(nom) {
+    for (const o of ["reglages", "catalogue"]) {
+      $(`tab-${o}`).setAttribute("aria-selected", String(o === nom));
+      $(`onglet-${o}`).classList.toggle("hidden", o !== nom);
+    }
+    $("pied-reglages").classList.toggle("hidden", nom !== "reglages");
+  }
+  ["reglages", "catalogue"].forEach((nom) => $(`tab-${nom}`).addEventListener("click", () => ouvrirOnglet(nom)));
+  $("vers-formules").addEventListener("click", () => { ouvrirOnglet("catalogue"); $("cat-formules").scrollIntoView(); });
+
+  /* ================= COÛT DES CRÉDITS IA ================= */
+  let couts = {};
+  const euros = (n) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: n < 0.1 ? 3 : 2 })} €`;
+  function peindreCouts() {
+    const delai = $("relecture_s").valueAsNumber;
+    $("relecture-effet").textContent = delai === 0 ? "Rien ne part seul : le client touche « Oui, c'est ça » ou « Corriger »."
+      : delai > 0 ? `Un compte à rebours de ${delai} seconde${delai > 1 ? "s" : ""}, puis la phrase part. À 0, le client valide lui-même.` : "";
+    for (const [nom, { modele, unite, base, volume }] of Object.entries(couts)) {
+      const n = $(nom).valueAsNumber || 0;
+      const ligne = (texte, prix) => {
+        const p = document.createElement("p");
+        p.append(`${texte} : `, Object.assign(document.createElement("b"), { textContent: `environ ${euros(prix)}` }));
+        return p;
+      };
+      $(`cout-${nom}`).replaceChildren(
+        ligne("100 appels", unite * 100), ligne(volume[0], volume[1]),
+        ligne(`Plafond atteint pendant une heure (${n} appels)`, unite * n), ligne(`Plafond du jour (${n * 12} appels)`, unite * n * 12),
+        Object.assign(document.createElement("small"), { textContent: `Modèle ${modele}. Calcul pour ${base}.` })
+      );
+    }
+  }
+
+  /* ================= LECTEUR SUMUP SOLO ================= */
+  function recevoirLecteurs(data) {
+    $("solo-erreur").textContent = data.error || "";
+    const { lecteurs = [], choisi = "" } = data;
+    $("solo-etat").textContent = data.error ? "" : choisi && lecteurs.some((l) => l.id === choisi) ? "Un lecteur est associé." : "Aucun lecteur choisi : voir « Lecteur Solo », plus bas.";
+    if (data.error) return;
+    $("solo-choix").replaceChildren(new Option("Aucun lecteur", ""), ...lecteurs.map((l) => new Option(l.nom || l.id, l.id, false, l.id === choisi)));
+  }
+  const lireLecteurs = async () => { const data = await requete("/api/admin/solo"); if (!data.ferme) recevoirLecteurs(data); };
+  async function envoyerLecteur(corps) {
+    const avant = serveur.version, data = await requete("/api/admin/solo", corps);
+    if (data.ferme) return false;
+    recevoirLecteurs(data);
+    if (!data.error) suivreVersion(avant, data.version);
+    return !data.error;
+  }
+  $("solo-choix").addEventListener("change", async () => { if (!await envoyerLecteur({ action: "choisir", id: $("solo-choix").value })) lireLecteurs(); });
+  $("form-solo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (await envoyerLecteur({ action: "associer", code: $("solo-code").value })) $("solo-code").value = "";
+  });
+
+  /* Le lecteur et le catalogue font avancer le numéro de version : sans ce suivi, « Publier » croirait à un autre appareil */
+  function suivreVersion(avant, apres) {
+    if (serveur && apres && serveur.version === avant) serveur.version = apres;
   }
 
   /* ================= FORMULAIRE ================= */
@@ -150,11 +214,13 @@
 
   function recevoir(data) {
     serveur = data;
+    couts = data.couts || couts;
     remplir(data.brouillon || data.publies);
     $("avis-apercu").classList.toggle("hidden", !data.apercu);
     $("derniere").textContent = `Dernière modification le ${new Date(data.modifie).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}`;
     $("code-etat").textContent = data.codeDefini ? "Un code est enregistré ; il n'est jamais réaffiché." : "Aucun code valable n'est enregistré : le paiement auprès de l'équipe est fermé.";
     signaler({});
+    peindreCouts();
   }
 
   function signaler(erreurs) {
@@ -182,7 +248,7 @@
     $("btn-abandonner").disabled = occupe;
     $("btn-abandonner").classList.toggle("hidden", !enAttente);
   }
-  $("reglages").addEventListener("input", () => peindreEtat());
+  $("reglages").addEventListener("input", () => { peindreEtat(); peindreCouts(); });
   $("reglages").addEventListener("submit", (e) => e.preventDefault());
   window.addEventListener("beforeunload", (e) => { if (jeton && modifies().length) e.preventDefault(); });
 
@@ -254,8 +320,9 @@
       else a.removeAttribute("aria-current");
     });
   }), { rootMargin: "-10% 0px -75% 0px" });
-  document.querySelectorAll("section").forEach((s) => vigie.observe(s));
+  document.querySelectorAll("#onglet-reglages section").forEach((s) => vigie.observe(s));
 
-  if (jeton) entrer();
+  if (jeton) queueMicrotask(entrer); /* après admin-catalogue.js */
   else montrer("connexion");
+  return { requete, confirmer, suivreVersion, euros, surConnexion: (f) => suites.push(f) };
 })();

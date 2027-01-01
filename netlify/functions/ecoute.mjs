@@ -1,4 +1,5 @@
 import { boutique } from "../lib/cartes.mjs";
+import { MODELES } from "../lib/couts.mjs";
 import { langueValide } from "../lib/langues.mjs";
 import { permis } from "../lib/quotas.mjs";
 import { completer } from "../lib/reglages.mjs";
@@ -37,7 +38,7 @@ export default async (req, context) => {
   const langue = langueValide(new URL(req.url).searchParams.get("langue"));
   const envoi = new FormData();
   envoi.set("file", new Blob([son], { type }), `voix.${TYPES[type]}`);
-  envoi.set("model", "gpt-4o-mini-transcribe");
+  envoi.set("model", MODELES.dictee);
   envoi.set("prompt", VOCABULAIRE[langue]);
   try {
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {

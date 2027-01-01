@@ -1,9 +1,8 @@
 import { randomInt } from "node:crypto";
-import { echeancePayee } from "../lib/acces.mjs";
-import { boutique, cartesSoiree, cartesSoireeAppoint } from "../lib/cartes.mjs";
+import { droits, jeuxPayes } from "../lib/acces.mjs";
+import { boutique } from "../lib/cartes.mjs";
+import { cartesAppoint, cartesGroupe, enGroupe, option } from "../lib/catalogue.mjs";
 import { signerJusque, verifier } from "../lib/jetons.mjs";
-
-const PAR_MAIN = 5;
 
 function melanger(liste) {
   const l = [...liste];
@@ -16,12 +15,13 @@ function melanger(liste) {
 
 /* Cartes de groupe jamais vues d'abord, puis questions à deux qui s'y prêtent, puis cartes déjà vues.
    Aucune carte n'est distribuée deux fois tant qu'il en reste une autre. */
-export function distribuer(cartes, joueurs, deja) {
-  const vues = new Set(deja);
-  const lots = [cartesSoiree(cartes), cartesSoireeAppoint(cartes)].map(melanger);
+export function distribuer(cartes, jeu, joueurs, deja) {
+  const vues = new Set(deja), parMain = option(jeu, "cartes_par_main");
+  const lots = [cartesGroupe(cartes, jeu), cartesAppoint(cartes, jeu)].map(melanger);
   const ordre = [...lots.flatMap((l) => l.filter((c) => !vues.has(c.id))), ...lots.flatMap((l) => l.filter((c) => vues.has(c.id)))];
+  if (ordre.length < parMain) return null; /* pas de quoi remplir une seule main sans doublon */
   const retenues = [];
-  while (retenues.length < joueurs * PAR_MAIN) retenues.push(...ordre.slice(0, joueurs * PAR_MAIN - retenues.length));
+  while (retenues.length < joueurs * parMain) retenues.push(...ordre.slice(0, joueurs * parMain - retenues.length));
   /* Triées par type puis servies à la main la moins fournie : chacune mêle Actions et Vérités, sans jamais de doublon */
   const mains = Array.from({ length: joueurs }, () => []);
   for (const c of retenues.sort((a, b) => a.type.localeCompare(b.type))) {
@@ -38,15 +38,20 @@ export default async (req) => {
   const acces = verifier(demande?.jeton, "ud");
   if (!acces) return Response.json({ error: "L'accès aux jeux n'est pas ouvert, ou il est terminé." }, { status: 403 });
   const { joueurs } = demande;
-  if (!Number.isInteger(joueurs) || joueurs < 3 || joueurs > 6) return Response.json({ error: "De 3 à 6 joueurs." }, { status: 400 });
   const deja = Array.isArray(demande.deja) ? demande.deja.filter(Number.isInteger).slice(0, 500) : [];
 
   try {
+    const donnees = await boutique();
+    const soirees = jeuxPayes(acces, donnees).filter(enGroupe);
+    const jeu = demande.jeu === undefined ? soirees[0] : soirees.find((j) => j.id === demande.jeu);
+    if (!jeu) return Response.json({ error: "Cet accès n'ouvre pas ce jeu." }, { status: 403 });
+    if (!Number.isInteger(joueurs) || joueurs < jeu.joueurs_min || joueurs > jeu.joueurs_max) return Response.json({ error: `De ${jeu.joueurs_min} à ${jeu.joueurs_max} joueurs.` }, { status: 400 });
+    const mains = distribuer(donnees.cartes, jeu, joueurs, deja);
+    if (!mains) throw new Error(`trop peu de cartes dans le paquet « ${jeu.paquet} »`);
     /* Une main s'éteint avec l'accès payé, qu'elle vienne de la borne ou d'un téléphone : distribuer ne prolonge rien */
-    const echeance = echeancePayee(acces);
-    const mains = distribuer((await boutique()).cartes, joueurs, deja);
+    const { fin, formule } = droits(acces);
     return Response.json({
-      mains: mains.map((main) => signerJusque("s", echeance, main.map((c) => c.id).join("-"))),
+      mains: mains.map((main) => signerJusque("s", fin, `${formule}_${jeu.id}_${main.map((c) => c.id).join("-")}`)),
       distribuees: [...new Set([...deja, ...mains.flat().map((c) => c.id)])]
     });
   } catch (err) {

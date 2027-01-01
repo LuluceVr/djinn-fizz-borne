@@ -280,11 +280,16 @@ symbol .voile, .chip-btn .voile { fill: rgba(245, 197, 66, 0.16); }
 .chat-bar .btn { border-radius: 999px; }
 /* Relecture d'une dictée : la jauge se vide sous la phrase, le chiffre dit les secondes restantes */
 .jauge { display: none; position: absolute; left: 22px; right: 22px; bottom: 4px; height: 4px; border-radius: 4px; background: #b3204f; transform-origin: left; }
-.relecture .jauge { display: block; animation: vider 3s linear forwards; } /* même durée que ENVOI_S dans borne.js */
+.relecture .jauge { display: block; animation: vider var(--relecture, 3s) linear forwards; } /* durée réglée dans /admin */
+.relecture.sans-delai :is(.jauge, .decompte) { display: none; } /* 0 seconde : deux boutons, aucun compte à rebours */
+.relecture.sans-delai #chat-send-btn { padding-left: 16px !important; }
 @keyframes vider { to { transform: scaleX(0); } }
 .decompte { display: none; place-content: center; flex-shrink: 0; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--ink); color: var(--gold-light); font-variant-numeric: tabular-nums; }
 .relecture .decompte { display: grid; }
-.relecture #btn-clavier { display: none; } /* « Corriger » le remplace */
+.relecture #btn-clavier, .enregistre #btn-clavier { display: none; } /* « Corriger » le remplace ; pendant l'écoute, la place va à l'onde */
+.relecture #btn-retour-jeu { display: none; }
+/* La voix en direct, à la place du texte */
+.onde { position: absolute; left: 62px; top: 0; width: calc(100% - 84px); height: 100%; pointer-events: none; }
 /* Le champ prend sa propre ligne : la phrase reste lisible au-dessus des deux boutons, et du badge Netlify */
 @media (max-width: 1600px) {
   .chat-bar.relecture { flex-wrap: wrap; gap: 8px; }
@@ -292,6 +297,35 @@ symbol .voile, .chip-btn .voile { fill: rgba(245, 197, 66, 0.16); }
   .relecture .btn { flex: 1; }
 }
 @media (min-width: 601px) and (max-width: 1600px) { .relecture .saisie { flex-basis: calc(100% + 204px); margin-right: -204px; } }
+
+/* ================= CARTE D'HOROSCOPE ================= */
+.oracle { display: flex; flex-direction: column; align-items: center; gap: 12px; flex: 1; min-height: 0; }
+.oracle .carte-scene { --largeur: min(58.333cqh, 100cqw); }
+.oracle .carte-place { animation: parait 0.35s ease-out; }
+#btn-autre-signe { flex-shrink: 0; }
+@media (min-width: 601px) { /* à côté de la carte, qui garde toute la hauteur */
+  .oracle { position: relative; }
+  #btn-autre-signe { position: absolute; right: 0; bottom: 0; max-width: 158px; text-align: left; }
+}
+
+/* ================= PRODUITS DEMANDÉS ================= */
+.produits { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.produits-liste { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.produits[data-nombre="2"] .produits-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.produits[data-nombre="1"] .produits-liste { grid-template-columns: minmax(0, 1fr); }
+.produit { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 10px; border: 1px solid var(--border-gold); border-radius: 14px; background: rgba(21, 14, 38, 0.94); }
+.produits[data-nombre="1"] .produit { flex-direction: row; gap: 20px; }
+.produit-photo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; flex: 1 1 0; min-height: 120px; min-width: 0; padding: 6px; border-radius: 9px; background: var(--ecrin); text-align: center; }
+.produit-photo .muted { color: #4d3c6b; font-size: 0.92rem; }
+.produit-photo .btn { border-color: #7a4fb5; color: #3a2568; font-size: 0.9rem; }
+.produit-photo img { width: 100%; height: 100%; min-height: 0; flex: 1 1 0; object-fit: contain; mix-blend-mode: multiply; }
+.produit-infos { display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
+.produits[data-nombre="1"] .produit-infos { flex: 1; justify-content: center; gap: 10px; }
+.produit h3 { font: 600 1.02rem/1.25 var(--serif); color: var(--gold-light); text-wrap: balance; }
+.produits[data-nombre="1"] h3 { font-size: 1.4rem; }
+.produit-marque { font-size: 0.9rem; letter-spacing: 0.04em; }
+.produit-prix { font-weight: 700; }
+.produit-soin, .produit-ref { font-size: 0.82rem; color: var(--text-muted); }
 
 /* ================= FENÊTRES ================= */
 dialog { margin: auto; max-width: min(92vw, 460px); padding: 28px; border: 1.5px solid var(--gold); border-radius: 20px; background: var(--velours); color: var(--text-main); }
@@ -347,6 +381,7 @@ dialog h2 { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; }
   #chat-send-btn { width: 48px; padding: 0; }
   #chat-send-btn span { display: none; }
   #chat-send-btn .ico { display: block; }
+  #btn-retour-jeu { width: 48px; padding: 0; font-size: 0; }
   .tab svg { width: 25px; height: 25px; }
   .sections { flex: 1; min-width: 0; }
   .tab { flex: 1 1 auto; height: 62px; padding: 4px 2px 5px; }
@@ -371,6 +406,12 @@ dialog h2 { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; }
   .chips-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(78px, 1fr); gap: 8px; }
   .chip-btn { font-size: 0.88rem; }
   .chip-btn small { font-size: 0.76rem; }
+  .produits-liste, .produits[data-nombre] .produits-liste { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+  .produit, .produits[data-nombre="1"] .produit { flex-direction: row; gap: 12px; }
+  .produit-photo { flex: 0 0 38%; }
+  .produit-infos { flex: 1; justify-content: center; }
+  .produits .controls-row { gap: 4px 10px; font-size: 0.84rem; }
+  .produits[data-nombre="1"] h3 { font-size: 1.1rem; }
   /* Trop étroit pour réserver 220 px à droite : la barre passe au-dessus du badge (64 px) */
   .chat-bar { padding: 8px 10px 68px; }
 }
@@ -385,6 +426,7 @@ dialog h2 { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; }
 .relecture #chat-send-btn { width: auto !important; padding: 8px 16px 8px 10px !important; }
 .relecture #chat-send-btn span { display: inline !important; }
 .relecture #chat-send-btn .ico { display: none !important; }
+@media (min-width: 601px) and (max-width: 1300px) { #btn-retour-jeu { width: 52px; padding: 0; font-size: 0; } } /* la place va à la phrase du client */
 @media (min-width: 601px) and (max-width: 1100px) {
   #chat-send-btn { width: 52px; padding: 0; }
   #chat-send-btn span { display: none; }

@@ -19,6 +19,33 @@ const Grimoire = (() => {
     return svg;
   }
 
+  /* Aucune barre de défilement sur une carte : un texte trop long se resserre. À appeler une fois la face visible. */
+  function ajuster(face) {
+    let t = 1;
+    face.style.removeProperty("--t");
+    while (t > 0.56 && face.scrollHeight > face.clientHeight + 1) face.style.setProperty("--t", (t -= 0.04).toFixed(2));
+  }
+
+  /* Carte sans tirage : règles d'un jeu, horoscope. « contenu » est relu à chaque changement de langue :
+     { rang, signe (élément ou caractère), titre, texte ou lignes, pied, attente }, déjà dans la langue de l'écran. */
+  const pages = new WeakMap();
+  function page(face, contenu) {
+    pages.set(face, contenu);
+    const { rang, signe, titre, texte = "", lignes = [], pied = "", attente = false } = contenu();
+    const ecrit = (balise, classe, t) => Object.assign(document.createElement(balise), { className: classe, textContent: typo(t).replace(/-(?=\p{L})/gu, "-\u2060") }); /* « défaussez-la » reste sur une ligne */
+    const medaillon = element("div", "recto-medaillon");
+    medaillon.setAttribute("aria-hidden", "true");
+    medaillon.append(signe);
+    const corps = lignes.length ? document.createElement("ol") : ecrit("p", "", texte);
+    corps.className = "page-corps";
+    corps.append(...lignes.map((l) => ecrit("li", "", l)));
+    face.classList.add("page");
+    face.classList.toggle("attente", attente);
+    face.replaceChildren(ecrit("p", "recto-rang", rang), medaillon, ecrit("h2", "page-titre", titre), corps);
+    if (pied) face.append(ecrit("p", "recto-duree", pied));
+    ajuster(face);
+  }
+
   const affichees = new WeakMap(); /* carte montrée par chaque face, pour la réécrire dans une autre langue */
   function recto(face, carte, titre = "") {
     affichees.set(face, [carte, titre]);
@@ -33,13 +60,15 @@ const Grimoire = (() => {
     face.replaceChildren(rang, medaillon, element("p", "recto-sens", SENS[carte.sens] || carte.sens),
       element("p", "recto-texte", "{texte}", { texte }));
     if (carte.duree) face.append(element("p", "recto-duree", "{n} secondes", { n: carte.duree }));
-    face.scrollTop = 0;
+    ajuster(face);
   }
   Langue.surChangement(() => document.querySelectorAll(".recto").forEach((face) => {
+    if (face.firstChild && pages.has(face)) return page(face, pages.get(face));
     if (!face.firstChild || !affichees.has(face)) return;
     const pied = face.hasAttribute("data-pied");
     recto(face, ...affichees.get(face));
     face.toggleAttribute("data-pied", pied);
+    ajuster(face);
   }));
 
   /* ================= SABLIER ================= */
@@ -101,5 +130,5 @@ const Grimoire = (() => {
     };
   }
 
-  return { recto, icone, sablier, echeance };
+  return { recto, page, ajuster, icone, sablier, echeance };
 })();

@@ -1,32 +1,26 @@
-/* Jeux Coquins : Roue des Désirs, Action ou Vérité, 5 Sens et Soirée. Se charge après borne.js, dont il utilise
-   la bulle et les expressions du Djinn. Aucun appel à l'IA. Sans jeton signé par le serveur, seules les cartes
-   d'essai sont présentes dans la page : modifier une variable ici ne débloque rien. */
+/* Jeux Coquins. Se charge après borne.js, dont il utilise la bulle et les expressions du Djinn. Les jeux, leurs règles et
+   les formules viennent de /admin (/api/jeux) ; chaque mécanique a son écran ici. Hormis les cartes d'essai, aucune carte
+   n'est dans la page : le serveur les tire une à une, après avoir vérifié la formule inscrite dans le jeton signé. */
 const Jeux = (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const COPIE = "djinn_fizz_essai_v1"; /* cartes d'essai gardées pour les coupures de réseau */
+  const COPIE = "djinn_fizz_essai_v2"; /* jeux et cartes d'essai gardés pour les coupures de réseau */
   const NIVEAUX = { Tendre: "niveau-tendre", Complice: "niveau-complice", Audacieux: "niveau-audacieux" };
+  const PARTIES = ["roue", "duel", "sens", "pioche", "carte", "qr", "bal"]; /* écrans d'une partie commencée */
   const { icone } = Grimoire;
+  const { euros, moment } = Langue;
 
-  /* Coffret et mode d'emploi de chaque jeu */
-  const JEUX = {
-    roue: {
-      nom: "La Roue des Désirs", joueurs: "À deux", icone: "ico-roue", accroche: "Laissez l'astrolabe choisir, du tendre au complice.",
-      regles: ["Tournez la roue : elle choisit l'intensité de la carte.", "Défi relevé : une étoile. Trois étoiles ouvrent le palier suivant.", "Une carte ne vous tente pas ? Passez, sans rien perdre."]
-    },
-    duel: {
-      nom: "Action ou Vérité", joueurs: "À deux", icone: "ico-duel", accroche: "Lune contre Soleil : qui osera le plus ?",
-      regles: ["Chacun son tour, choisissez Action ou Vérité.", "Chaque carte jouée rapporte un point. Esquiver une Vérité impose une Action.", "Un joker chacun permet de passer son tour. Une Action peut toujours être refusée."]
-    },
-    sens: {
-      nom: "Le Défi des 5 Sens", joueurs: "À deux", icone: "ico-toucher", accroche: "Toucher, ouïe, vue, odorat, goût : lequel réveiller d'abord ?",
-      regles: ["Choisissez le sens à éveiller.", "Actions et Vérités alternent pour chaque sens.", "Une carte ne vous tente pas ? Passez et changez de sens."]
-    },
-    soiree: {
-      nom: "Soirée à plusieurs", joueurs: "De 3 à 6 personnes", icone: "ico-soiree", accroche: "Des cartes secrètes sur le téléphone de chacun.",
-      regles: ["Entrez les prénoms, puis chacun scanne son QR code.", "Chacun reçoit 5 cartes secrètes sur son téléphone.", "À tour de rôle, jouez une carte puis défaussez-la. Toute carte peut être refusée."]
-    }
-  };
+  /* Textes d'un jeu ou d'une formule dans la langue de l'écran ; des fonctions, pour suivre le changement de drapeau */
+  const textes = (ligne) => ligne.textes[Langue.code];
+  const titre = (ligne) => () => textes(ligne).titre;
+  const deGroupe = (j) => j.mecanique === "soiree";
+  const ecrireJoueurs = (e, { joueurs: [min, max] }) => ecrire(e, max === 2 ? "À deux" : min === max ? "À {max}" : "De {min} à {max} personnes", { min, max });
+  function dessin(nom, viewBox = "0 0 48 48") {
+    const svg = icone("");
+    svg.setAttribute("viewBox", viewBox);
+    svg.firstChild.setAttribute("href", `#${nom}`);
+    return svg;
+  }
 
   /* ================= RÉACTIONS DU DJINN ================= */
   const REACTIONS = {
@@ -35,9 +29,9 @@ const Jeux = (() => {
     gong: ["emerveille", ["Gong ! Il fait plus chaud dans ma lampe, non ?", "Fini ! Déjà ? Je n'avais pas cligné des yeux.", "Et voilà ! J'en ai des étincelles au turban."]],
     reussi: ["emerveille", ["Bravo ! Même moi, j'en rougis.", "Magnifique. Je n'aurais pas fait mieux en mille ans.", "Quelle audace ! Ma lampe en tremble."]],
     refus: ["clindoeil", ["On passe, et c'est très bien ainsi.", "Sage décision. Une autre carte vous attend.", "Un non se savoure aussi. Au suivant !"]],
-    joker: ["clindoeil", ["Joker ! Je n'ai rien vu, rien entendu.", "Pirouette élégante. Mais c'était la seule !"]],
+    joker: ["clindoeil", ["Joker ! Je n'ai rien vu, rien entendu.", "Pirouette élégante. Je ferme les yeux !"]],
     esquive: ["reflexion", ["On se dérobe ? Alors ce sera une Action !", "Pas de réponse, pas de repos : au travail !"]],
-    palier: ["emerveille", ["Trois étoiles ! La roue s'échauffe d'un cran.", "Vous voilà complices. Je monte la température."]],
+    palier: ["emerveille", ["Palier franchi ! La roue s'échauffe d'un cran.", "Vous voilà complices. Je monte la température."]],
     voile: ["clindoeil", ["Oh non, juste au moment où ça devenait croustillant…", "Je parie que vous n'oserez pas voir la carte suivante !", "Mes meilleures cartes rougissent encore dans la lampe.", "C'était l'entrée. Le plat, lui, est brûlant."]],
     debloque: ["emerveille", ["Sésame, ouvre-toi ! Toutes les cartes sont à vous.", "La lampe est grande ouverte. Servez-vous !"]],
     rejouer: ["emerveille", ["Cartes mélangées, compteurs à zéro. On recommence !", "Nouvelle partie ! Je fais comme si je n'avais rien vu."]],
@@ -55,46 +49,51 @@ const Jeux = (() => {
   }
 
   /* ================= ÉTAT D'UN CLIENT ================= */
-  let reglages = null; /* prix, essai, nombre de cartes : /api/jeux */
-  let cartes = [];
-  let jeton = null; /* signé par le serveur après règlement */
-  let telephone = null;
-  let vues = new Set();
-  let tirees = 0;
+  let reglages = null; /* jeux, formules, essai, moyens de paiement : /api/jeux */
+  let acces = []; /* formules réglées : { jeton, telephone, formule, jeux }, signées par le serveur */
+  let jeu = null; /* celui qui est à l'écran */
+  let parties = new Map(); /* une par jeu : passer d'un jeu à l'autre ne perd rien */
+  let tirees = 0; /* cartes offertes déjà jouées */
   let ecran = "menu";
-  let jeuEnCours = null;
-  let apresPaiement = null;
+  let apresPaiement = null; /* le jeu que le client voulait ouvrir */
+  let formule = null; /* choisie derrière le voile */
   let ouverts = new Set(); /* coffrets déjà ouverts par ce client */
+  let reglesLues = new Set();
   let session = 0; /* change au client suivant : une réponse tardive du serveur est ignorée */
-  let roue, duel, sens, soiree;
-  let paiement = null; /* en cours, par QR code ou auprès de l'équipe : { suivi, fin, depuis } */
+  let paiement = null; /* en cours, par QR code, auprès de l'équipe ou sur le lecteur : { suivi, fin, depuis } */
+  let carte = null;
 
+  const option = (nom) => jeu.reglages[nom];
+  const nouveaux = {
+    roue: () => ({ palier: 0, etoiles: 0, angle: 0, tourne: false }),
+    duel: () => ({ tour: 0, points: [0, 0], jokers: [option("jokers"), option("jokers")] }),
+    sens: () => ({}),
+    pioche: () => ({ niveau: "" }),
+    soiree: (avant) => ({ noms: avant?.noms || Array(jeu.joueurs[0]).fill(""), actif: 0, mains: [], etats: [], rang: 0, distribuees: [], enCours: false })
+  };
   /* Tirage et scores seulement : ni l'accès payé, ni le nombre de cartes offertes déjà jouées */
   function partieNeuve() {
-    vues = new Set();
-    roue = { palier: 0, etoiles: 0, angle: roue?.angle || 0, tourne: false };
-    duel = { tour: 0, points: [0, 0], jokers: [true, true] };
-    sens = {};
+    parties.set(jeu.id, { vues: new Set(), ...nouveaux[jeu.mecanique](parties.get(jeu.id)) });
   }
-  function soireeNeuve(noms = ["", "", ""]) {
-    soiree = { noms, actif: 0, mains: [], etats: [], rang: 0, distribuees: [], enCours: false };
-  }
+  const partie = () => parties.get(jeu.id);
   function remettreAZero() {
     renoncer(); /* un QR code oublié ne doit plus encaisser */
     session++;
-    jeton = telephone = apresPaiement = jeuEnCours = null;
+    acces = [];
+    jeu = apresPaiement = formule = carte = null;
+    parties = new Map();
     ouverts = new Set();
+    reglesLues = new Set();
     tirees = 0;
-    cartes = reglages?.cartes || [];
-    partieNeuve();
-    soireeNeuve();
   }
   remettreAZero();
 
-  const illimite = () => jeton !== null;
+  const accesDe = (j) => acces.findLast((a) => a.jeux.includes(j.id));
+  const ouvert = (j) => j.gratuit || Boolean(accesDe(j));
   const restantes = () => Math.max(0, (reglages?.gratuites ?? 0) - tirees);
+  const formulesDe = (j) => reglages.formules.filter((f) => !j || f.jeux.includes(j.id));
 
-  /* ================= CARTES D'ESSAI ET RÉGLAGES ================= */
+  /* ================= JEUX ET RÉGLAGES ================= */
   let chargement = null;
   let aJour = false; /* « actualiser », appelé entre deux clients, le remet à faux */
   function charger() {
@@ -107,46 +106,58 @@ const Jeux = (() => {
         aJour = true;
         try { localStorage.setItem(COPIE, JSON.stringify(reglages)); } catch { /* stockage bloqué */ }
       } catch (err) {
-        console.warn("Cartes d'essai : copie de la borne utilisée.", err.message);
+        console.warn("Jeux : copie de la borne utilisée.", err.message);
         try { reglages ||= JSON.parse(localStorage.getItem(COPIE)); } catch { /* pas de copie */ }
       }
-      if (reglages && !illimite()) cartes = reglages.cartes;
       chargement = null;
+      if (!reglages) {
+        ecrire($("promesse"), COUPURE);
+        setTimeout(charger, 15000);
+      }
+      peindreMenu();
       rafraichir();
     })());
   }
 
-  const { euros, moment } = Langue;
+  function peindreMenu() {
+    if (!reglages) return;
+    const menu = $("menu-jeux");
+    menu.dataset.nombre = reglages.jeux.length > 6 ? "beaucoup" : reglages.jeux.length > 4 ? "six" : "quatre";
+    menu.replaceChildren(...reglages.jeux.map((j) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "chip-btn" });
+      b.append(dessin(j.icone), ecrire(document.createElement("span"), "{titre}", { titre: titre(j) }),
+        ecrire(Object.assign(document.createElement("small"), { className: "menu-accroche" }), "{accroche}", { accroche: () => textes(j).accroche }),
+        ecrireJoueurs(Object.assign(document.createElement("small"), { className: "menu-joueurs" }), j));
+      if (j.gratuit) b.append(ecrire(Object.assign(document.createElement("small"), { className: "offert" }), "Offert"));
+      b.addEventListener("click", () => lancer(j));
+      return b;
+    }));
+  }
 
   function rafraichir() {
-    const essai = !illimite() && ["menu", "coffret", "roue", "duel", "sens"].includes(ecran) && !!reglages;
+    const auMenu = ecran === "menu";
+    const essai = Boolean(reglages) && ["menu", "coffret", "roue", "duel", "sens", "pioche"].includes(ecran)
+      && (auMenu ? !acces.length && reglages.jeux.some((j) => !j.gratuit) : !ouvert(jeu) && !deGroupe(jeu));
     $("bandeau").classList.toggle("hidden", !essai);
     if (essai) {
       const n = restantes();
       ecrire($("bandeau-texte"), n > 1 ? "{n} cartes offertes pour goûter au jeu" : n === 1 ? "Dernière carte gratuite !" : "Vos cartes offertes sont jouées", { n });
       $("bandeau").classList.toggle("fort", n < 2);
+      $("btn-debloquer").classList.toggle("hidden", !formulesDe(auMenu ? null : jeu).length);
     }
-    if (reglages) {
-      ecrire($("promesse"), "{borne} cartes ici, les {telephone} sur votre téléphone. Vos réponses ne sont jamais enregistrées.", { borne: reglages.surBorne, telephone: reglages.surTelephone });
-      ecrire($("voile-borne"), "Les {n} cartes tendres et complices, ici, sans limite", { n: reglages.surBorne });
-      ecrire($("voile-prix"), "{prix}", { prix: () => euros(reglages.prix) });
-      ecrire($("voile-reglement"), reglages.sumup && reglages.comptoir ? "Réglez par carte sur votre téléphone ou auprès de l'équipe : la borne s'ouvre aussitôt."
-        : reglages.comptoir ? "Réglez par carte auprès de l'équipe : la borne s'ouvre aussitôt."
-          : reglages.sumup ? (reglages.codeCaisse ? "Réglez par carte sur votre téléphone, ou à la caisse : la borne s'ouvre aussitôt." : "Réglez par carte sur votre téléphone : la borne s'ouvre aussitôt.")
-            : reglages.codeCaisse ? "Réglez à la caisse : l'équipe débloque la borne aussitôt." : "Adressez-vous à l'équipe de la boutique.");
-      $("btn-payer").classList.toggle("hidden", !reglages.sumup);
-      $("btn-comptoir").classList.toggle("hidden", !reglages.comptoir);
-      $("btn-caisse").classList.toggle("hidden", !reglages.codeCaisse);
-    }
-    $("btn-emporter").classList.toggle("hidden", !telephone);
-    $("btn-menu-jeux").classList.toggle("hidden", !majeur || ecran === "menu");
+    if (reglages) ecrire($("promesse"), "{borne} cartes ici, les {telephone} sur votre téléphone. Vos réponses ne sont jamais enregistrées.", { borne: reglages.surBorne, telephone: reglages.surTelephone });
+    $("btn-emporter").classList.toggle("hidden", !acces.length);
+    $("btn-menu-jeux").classList.toggle("hidden", !majeur || auMenu);
     $("btn-regles").classList.toggle("hidden", !majeur || ["menu", "coffret"].includes(ecran));
-    $("btn-rejouer").classList.toggle("hidden", !majeur || !["roue", "duel", "sens", "carte", "qr", "bal"].includes(ecran));
+    $("btn-rejouer").classList.toggle("hidden", !majeur || !PARTIES.includes(ecran));
+    $("btn-djinn").classList.toggle("hidden", !majeur);
   }
 
   /* ================= ÉCRANS ================= */
+  let demandeTirage = 0; /* une carte demandée au serveur est oubliée si le client change d'écran entre-temps */
   function montrer(nom) {
     ecran = nom;
+    demandeTirage++;
     arreterChrono();
     interrompreCoffret();
     $("voile").classList.add("hidden");
@@ -156,33 +167,25 @@ const Jeux = (() => {
     });
     if (nom === "roue") peindreRoue();
     if (nom === "duel") peindreDuel();
+    if (nom === "pioche") peindrePioche();
     if (nom === "noms") peindreNoms();
     if (nom !== "qr") QR.effacer($("qr-joueur")); /* aucun QR code ne reste derrière un autre écran */
     rafraichir();
   }
 
-  async function lancer(jeu) {
-    const s = session;
-    if (!reglages) await charger();
-    if (s !== session) return;
-    if (!reglages) {
-      speakText("Mes cartes sont coincées dans la lampe : la connexion fait défaut. Réessayez dans un instant.");
-      return;
-    }
-    jeuEnCours = jeu;
-    if (ouverts.has(jeu)) return entrer();
+  async function lancer(choisi) {
+    jeu = choisi;
+    if (!parties.has(jeu.id)) partieNeuve();
+    if (ouverts.has(jeu.id)) return entrer();
     peindreCoffret();
     montrer("coffret");
   }
 
   function entrer() {
-    if (jeuEnCours === "soiree") {
-      if (!illimite()) return tirerLeVoile("soiree");
-      ouverts.add("soiree");
-      return montrer(soiree.mains.length ? "bal" : "noms");
-    }
-    ouverts.add(jeuEnCours);
-    montrer(jeuEnCours);
+    if (deGroupe(jeu) && !ouvert(jeu)) return tirerLeVoile(jeu);
+    ouverts.add(jeu.id);
+    montrer(deGroupe(jeu) ? (partie().mains.length ? "bal" : "noms") : jeu.mecanique);
+    if (!reglesLues.has(jeu.id)) montrerRegles();
   }
 
   /* ================= COFFRET ================= */
@@ -195,27 +198,26 @@ const Jeux = (() => {
   }
 
   function peindreCoffret() {
-    const jeu = JEUX[jeuEnCours];
     document.querySelectorAll(".coffret-face").forEach((face) => {
       face.querySelector("use").setAttribute("href", `#${jeu.icone}`);
-      ecrire(face.querySelector("strong"), jeu.nom);
+      ecrire(face.querySelector("strong"), "{titre}", { titre: titre(jeu) });
     });
-    ecrire($("coffret-nom"), jeu.nom);
-    ecrire($("coffret-accroche"), jeu.accroche);
-    ecrire($("coffret-joueurs"), jeu.joueurs);
-    const offertes = restantes();
-    ecrire($("coffret-prix"), illimite() ? "Votre accès est ouvert"
-      : jeuEnCours === "soiree" || !offertes ? "Les quatre jeux : {prix}"
-        : offertes === 1 ? "1 carte offerte, puis les quatre jeux : {prix}" : "{n} cartes offertes, puis les quatre jeux : {prix}",
-    { n: offertes, prix: () => euros(reglages.prix) });
-    peindreRegles($("coffret-regles"));
+    const j = jeu, offertes = ouvert(j) || deGroupe(j) ? 0 : restantes(), formules = formulesDe(j);
+    const moindre = formules.reduce((a, f) => (a && a.prix <= f.prix ? a : f), null);
+    ecrire($("coffret-nom"), "{titre}", { titre: titre(j) });
+    ecrire($("coffret-accroche"), "{accroche}", { accroche: () => textes(j).accroche });
+    ecrireJoueurs($("coffret-joueurs"), j);
+    ecrire($("coffret-offert"), offertes > 1 ? "{n} cartes offertes" : "1 carte offerte", { n: offertes });
+    $("coffret-offert").classList.toggle("hidden", !offertes);
+    ecrire($("coffret-prix"), j.gratuit ? "Jeu offert" : accesDe(j) ? "Votre accès est ouvert"
+      : formules.length > 1 ? "À partir de {prix}" : formules.length ? "{formule} : {prix}" : "Adressez-vous à l'équipe de la boutique.",
+    { formule: moindre && titre(moindre), prix: () => euros(moindre.prix) });
   }
-  const peindreRegles = (liste) => liste.replaceChildren(...JEUX[jeuEnCours].regles.map((texte) => ecrire(document.createElement("li"), texte)));
 
   function ouvrirCoffret() {
-    /* « coffretAnime: false » dans les réglages coupera l'animation, sans retirer l'écran */
+    /* « Ouverture animée des coffrets », coupée dans /admin : l'écran reste, sans l'animation */
     const anime = reglages.coffretAnime !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (ouverture || !anime || (jeuEnCours === "soiree" && !illimite())) return entrer();
+    if (ouverture || !anime || (deGroupe(jeu) && !ouvert(jeu))) return entrer();
     $("coffret").classList.add("ouvre");
     Sons.jouer("cartes");
     ouverture = setTimeout(entrer, OUVERTURE_MS);
@@ -226,56 +228,96 @@ const Jeux = (() => {
   /* Toucher n'importe où pendant l'ouverture mène aussitôt au jeu */
   document.querySelector('[data-ecran="coffret"]').addEventListener("pointerdown", () => { if (ouverture) entrer(); });
 
-  /* ================= NOUVELLE PARTIE ET RÈGLES ================= */
+  /* ================= RÈGLES ET NOUVELLE PARTIE ================= */
+  /* La règle est une carte du coffret, 7:12 : montrée à la première ouverture, puis par le bouton « Règles » */
+  function montrerRegles() {
+    const j = jeu;
+    reglesLues.add(j.id);
+    $("regles-dialog").showModal();
+    Grimoire.page($("regles-carte"), () => ({
+      rang: tr("Règle du jeu"), signe: dessin(j.icone), titre: textes(j).titre, lignes: textes(j).regles,
+      pied: ecrireJoueurs(document.createElement("i"), j).textContent
+    }));
+  }
+  $("btn-regles").addEventListener("click", montrerRegles);
+  $("regles-fermer").addEventListener("click", () => $("regles-dialog").close());
+
   const rejouer = $("rejouer-dialog");
   $("btn-rejouer").addEventListener("click", () => {
-    ecrire($("rejouer-texte"), jeuEnCours === "soiree"
+    ecrire($("rejouer-texte"), deGroupe(jeu)
       ? "Toutes les cartes reviennent dans la pioche et les mains sont à redistribuer. Les prénoms restent."
       : "Toutes les cartes reviennent dans la pioche. Scores, jokers et étoiles repartent à zéro.");
-    ecrire($("rejouer-acces"), illimite() ? "Votre accès payé reste ouvert, avec la même échéance." : "Les cartes offertes déjà jouées restent comptées.");
+    ecrire($("rejouer-acces"), accesDe(jeu) ? "Votre accès payé reste ouvert, avec la même échéance." : jeu.gratuit ? "" : "Les cartes offertes déjà jouées restent comptées.");
     rejouer.showModal();
   });
   $("rejouer-non").addEventListener("click", () => rejouer.close());
   $("rejouer-oui").addEventListener("click", () => {
     rejouer.close();
     carte = null;
-    if (jeuEnCours === "soiree") soireeNeuve(soiree.noms);
-    else partieNeuve();
+    partieNeuve();
     Sons.jouer("cartes");
     reagir("rejouer");
-    montrer(jeuEnCours === "soiree" ? "noms" : jeuEnCours);
+    montrer(deGroupe(jeu) ? "noms" : jeu.mecanique);
   });
-  $("btn-regles").addEventListener("click", () => {
-    ecrire($("regles-titre"), JEUX[jeuEnCours].nom);
-    peindreRegles($("regles-liste"));
-    $("regles-dialog").showModal();
-  });
-  $("regles-fermer").addEventListener("click", () => $("regles-dialog").close());
 
   /* ================= TIRAGE D'UNE CARTE ================= */
-  let carte = null;
-  function tirer(filtre, { impose = false } = {}) {
-    if (!illimite() && restantes() === 0) {
-      tirerLeVoile();
-      return false;
+  const COUPURE = "Mes cartes sont coincées dans la lampe : la connexion fait défaut. Réessayez dans un instant.";
+  const COLONNES = { niveau: "niveau", type: "type", sens: "sens" };
+  const convient = (c, criteres) => Object.entries(criteres).every(([nom, v]) => c[COLONNES[nom]] === v);
+  /* Cartes d'essai de ce jeu, seules à être dans la page */
+  const dEssai = (criteres = {}) => reglages.cartes.filter((c) => c.paquet === jeu.paquet && jeu.niveaux.includes(c.niveau) && convient(c, criteres));
+
+  /* { carte, oubliees } : au serveur si le jeu est ouvert, sinon parmi les cartes d'essai. « carte: null » : pile sans carte. */
+  async function demanderCarte(criteres) {
+    const { vues } = partie();
+    if (ouvert(jeu)) {
+      const res = await fetch("/api/tirage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jeton: accesDe(jeu)?.jeton, jeu: jeu.id, criteres, deja: [...vues], derniere: carte?.id })
+      });
+      if (!res.ok) throw Object.assign(new Error(`statut ${res.status}`), { statut: res.status });
+      return res.json();
     }
-    const possibles = cartes.filter(filtre);
-    if (!possibles.length) {
+    const pile = dEssai(criteres), neuves = pile.filter((c) => !vues.has(c.id)), autres = pile.filter((c) => c.id !== carte?.id);
+    const pioche = neuves.length ? neuves : autres.length ? autres : pile;
+    return { carte: pioche.length ? hasard(pioche) : null, oubliees: neuves.length ? [] : pile.map((c) => c.id) };
+  }
+
+  /* « attendue » : demande déjà partie, pendant que la roue tourne. Renvoie la carte montrée, ou rien. */
+  async function tirer(criteres, { impose = false, repli = null, attendue = null } = {}) {
+    if (!ouvert(jeu) && restantes() === 0) return void tirerLeVoile(jeu);
+    const demande = ++demandeTirage, p = partie();
+    const scene = document.querySelector(`[data-ecran="${ecran}"]`);
+    scene.inert = true; /* un second toucher ne tire pas une seconde carte */
+    const lenteur = setTimeout(() => { if (demande === demandeTirage) { ecrireBulle("Voyons ce que la lampe vous réserve…"); showExpression("reflexion", 2200); } }, 500);
+    let tirage;
+    try {
+      tirage = await (attendue || demanderCarte(criteres));
+      if (!tirage.carte && repli) tirage = await demanderCarte(repli);
+    } catch (err) {
+      if (demande !== demandeTirage) return;
+      console.warn("Tirage :", err.message);
+      if (err.statut === 403) return void expirer();
+      speakText(COUPURE);
+      return;
+    } finally {
+      clearTimeout(lenteur);
+      if (demande === demandeTirage) scene.inert = false;
+    }
+    if (demande !== demandeTirage || currentPersona !== "jeux") return;
+    if (!tirage.carte) {
+      if (!ouvert(jeu)) return void tirerLeVoile(jeu);
       speakText("Cette pile est vide pour l'instant. Tentez autre chose !");
-      return false;
+      return;
     }
-    let pioche = possibles.filter((c) => !vues.has(c.id));
-    if (!pioche.length) { /* tout a été joué : on remélange cette pile */
-      possibles.forEach((c) => vues.delete(c.id));
-      pioche = possibles.filter((c) => c !== carte);
-      if (!pioche.length) pioche = possibles;
-    }
-    carte = hasard(pioche);
-    vues.add(carte.id);
-    tirees++;
+    tirage.oubliees.forEach((id) => p.vues.delete(id));
+    carte = tirage.carte;
+    p.vues.add(carte.id);
+    if (!ouvert(jeu)) tirees++;
     montrer("carte");
     peindreCarte(impose);
-    return true;
+    return carte;
   }
 
   function bouton(texte, action, principal = false, valeurs) {
@@ -290,26 +332,34 @@ const Jeux = (() => {
     sablier.preparer(carte.duree);
 
     /* Les cartes s'éventent, puis celle du dessus se retourne */
-    const scene = document.querySelector(".carte-scene");
+    const scene = document.querySelector('[data-ecran="carte"] .carte-scene');
     scene.classList.remove("donne");
     void scene.offsetWidth;
     scene.classList.add("donne");
     Sons.jouer("cartes");
     reagir(impose ? "esquive" : "distribue");
-    $("carte-actions").replaceChildren(...actions(impose));
+    poserActions(...actions(impose));
+  }
+
+  /* Sur un petit écran, la carte couvre la barre du bas : le Djinn reste joignable à côté des boutons */
+  function poserActions(...boutons) {
+    const djinn = Object.assign($("btn-djinn").cloneNode(true), { id: "" });
+    djinn.classList.remove("hidden");
+    djinn.addEventListener("click", parler);
+    $("carte-actions").replaceChildren(djinn, ...boutons);
   }
 
   function actions(impose) {
     const fait = carte.type === "Verite" ? "J'ai répondu" : "Défi relevé";
-    if (jeuEnCours === "duel") {
-      const boutons = [];
-      if (carte.type === "Verite") boutons.push(bouton("J'esquive", () => tirer((c) => c.type === "Action", { impose: true })));
-      if (duel.jokers[duel.tour]) boutons.push(bouton("Joker", () => finDuel("joker")));
-      else if (carte.type === "Action") boutons.push(bouton("Passer", () => finDuel("refus")));
+    if (jeu.mecanique === "duel") {
+      const boutons = [], jokers = partie().jokers[partie().tour];
+      if (carte.type === "Verite") boutons.push(bouton("J'esquive", () => tirer({ type: "Action" }, { impose: true })));
+      if (jokers) boutons.push(bouton("Joker", () => finDuel("joker")));
+      else if (carte.type === "Action" || !option("jokers")) boutons.push(bouton("Passer", () => finDuel("refus")));
       return [...boutons, bouton(fait, () => finDuel("reussi"), true)];
     }
-    if (jeuEnCours === "roue") return [bouton("Passer", () => finRoue(false)), bouton(fait, () => finRoue(true), true)];
-    return [bouton("Passer", () => finSens(false)), bouton(fait, () => finSens(true), true)];
+    const fin = { roue: finRoue, sens: finSens, pioche: finPioche }[jeu.mecanique];
+    return [bouton("Passer", () => fin(false)), bouton(fait, () => fin(true), true)];
   }
 
   /* ================= SABLIER ================= */
@@ -348,23 +398,23 @@ const Jeux = (() => {
     });
   }
 
-  function etoileDe() {
-    const svg = icone("");
-    svg.setAttribute("viewBox", "0 0 48 48");
-    svg.firstChild.setAttribute("href", "#ico-etoile");
-    return svg;
-  }
+  const ETOILES_DESSINEES = 5; /* au-delà, un compte : elles ne tiendraient plus sur la ligne */
+  const audacieuses = () => jeu.niveaux.includes("Audacieux") && Boolean(accesDe(jeu)); /* elles ne se jouent que sur un téléphone */
 
   function peindreRoue() {
+    const roue = partie(), total = option("etoiles");
+    $("roue").style.transition = "none";
+    $("roue").style.transform = `rotate(${roue.angle}deg)`;
     $("roue").querySelectorAll("g").forEach((g) => g.classList.toggle("ferme", ORDRE.indexOf(g.dataset.niveau) > Math.min(roue.palier, 1)));
-    $("paliers").replaceChildren(...ORDRE.map((niveau, i) => {
+    $("paliers").replaceChildren(...ORDRE.filter((n) => jeu.niveaux.includes(n)).map((niveau, i) => {
       const p = document.createElement("div");
       p.className = i < roue.palier ? "gagne" : i === roue.palier ? "actuel" : "";
       p.append(icone(NIVEAUX[niveau]), ecrire(document.createElement("strong"), niveau));
       const detail = document.createElement("small");
       if (i === 2) ecrire(detail, "Sur téléphone");
-      else for (let e = 0; e < 3; e++) {
-        const etoile = etoileDe();
+      else if (total > ETOILES_DESSINEES) detail.append(dessin("ico-etoile"), `${i < roue.palier ? total : i === roue.palier ? roue.etoiles : 0} / ${total}`);
+      else for (let e = 0; e < total; e++) {
+        const etoile = dessin("ico-etoile");
         etoile.classList.toggle("pleine", i < roue.palier || (i === roue.palier && e < roue.etoiles));
         detail.append(etoile);
       }
@@ -374,32 +424,37 @@ const Jeux = (() => {
   }
 
   function tourner() {
+    const roue = partie(), choisi = jeu;
     if (roue.tourne) return;
-    if (!illimite() && restantes() === 0) return tirerLeVoile();
-    const niveau = roue.palier === 0 || Math.random() < 1 / 3 ? "Tendre" : "Complice";
+    if (!ouvert(jeu) && restantes() === 0) return tirerLeVoile(jeu);
+    const complice = roue.palier > 0 && Math.random() > 1 / 3 && (ouvert(jeu) || dEssai({ niveau: "Complice" }).length);
+    const niveau = complice ? "Complice" : "Tendre";
     const visee = -ORDRE.indexOf(niveau) * PART + (Math.random() - 0.5) * PART * 0.6;
     const tours = Math.ceil((roue.angle - visee) / 360) + 4;
     roue.angle = visee + tours * 360;
     roue.tourne = true;
+    const attendue = demanderCarte({ niveau }); /* la carte arrive pendant que la roue tourne */
+    attendue.catch(() => { /* traité par « tirer » */ });
     const doux = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const duree = doux ? 200 : 2600;
     $("roue").style.transition = `transform ${duree}ms cubic-bezier(0.12, 0.7, 0.18, 1)`;
     $("roue").style.transform = `rotate(${roue.angle}deg)`;
     if (!doux) for (let i = 0; i < 16; i++) setTimeout(() => Sons.jouer("cran"), 2300 * (i / 16) ** 2);
-    const s = session, encours = roue;
+    const s = session;
     setTimeout(() => {
-      encours.tourne = false;
-      if (s !== session || encours !== roue || ecran !== "roue" || currentPersona !== "jeux") return;
+      roue.tourne = false;
+      if (s !== session || jeu !== choisi || roue !== partie() || ecran !== "roue" || currentPersona !== "jeux") return;
       Sons.jouer("tintement");
-      tirer((c) => c.niveau === niveau);
+      tirer({ niveau }, { attendue });
     }, duree + 250);
   }
   $("btn-tourner").addEventListener("click", tourner);
   $("roue-cadre").addEventListener("click", tourner);
 
   function finRoue(releve) {
-    if (releve && roue.palier < 2) roue.etoiles++;
-    const monte = roue.etoiles === 3;
+    const roue = partie(), dernier = audacieuses() ? 2 : 1;
+    if (releve && roue.palier < 2 && roue.etoiles < option("etoiles")) roue.etoiles++;
+    const monte = roue.palier < dernier && roue.etoiles >= option("etoiles");
     if (monte) {
       roue.palier++;
       roue.etoiles = 0;
@@ -409,7 +464,7 @@ const Jeux = (() => {
     reagir(monte ? "palier" : releve ? "reussi" : "refus");
     montrer("roue");
     if (monte && roue.palier === 2) {
-      ecrireBulle("Trois étoiles de plus ! Mes cartes **Audacieuses** se jouent loin des regards : emportez-les.");
+      ecrireBulle("Dernier palier ! Mes cartes **Audacieuses** se jouent loin des regards : emportez-les.");
       ouvrirTelephone();
     }
   }
@@ -417,21 +472,23 @@ const Jeux = (() => {
   /* ================= 2. ACTION OU VÉRITÉ ================= */
   const CAMPS = ["Lune", "Soleil"];
   function peindreDuel() {
+    const duel = partie();
     $("duel-scores").replaceChildren(...CAMPS.map((nom, i) => {
       const d = document.createElement("div");
       d.classList.toggle("actuel", i === duel.tour);
       d.append(ecrire(document.createElement("strong"), nom), Object.assign(document.createElement("b"), { textContent: duel.points[i] }),
-        ecrire(document.createElement("small"), duel.jokers[i] ? "1 joker" : "Joker joué"));
+        ecrire(document.createElement("small"), !option("jokers") ? "" : duel.jokers[i] > 1 ? "{n} jokers" : duel.jokers[i] ? "1 joker" : "Joker joué", { n: duel.jokers[i] }));
       return d;
     }));
     const camp = CAMPS[duel.tour];
     ecrire($("duel-tour"), "Côté {camp}, à vous : Action ou Vérité ?", { camp: () => tr(camp) });
   }
-  document.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => tirer((c) => c.type === b.dataset.type)));
+  document.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => tirer({ type: b.dataset.type })));
 
   function finDuel(issue) {
+    const duel = partie();
     if (issue === "reussi") duel.points[duel.tour]++;
-    if (issue === "joker") duel.jokers[duel.tour] = false;
+    if (issue === "joker") duel.jokers[duel.tour]--;
     duel.tour = 1 - duel.tour;
     reagir(issue);
     montrer("duel");
@@ -439,11 +496,10 @@ const Jeux = (() => {
 
   /* ================= 3. LES 5 SENS ================= */
   /* Action et Vérité alternent dans chaque sens, tant que les deux existent */
-  document.querySelectorAll("[data-sens]").forEach((b) => b.addEventListener("click", () => {
-    const nom = b.dataset.sens;
-    const type = sens[nom] === "Action" ? "Verite" : "Action";
-    const neuve = (c) => c.sens === nom && c.type === type && !vues.has(c.id);
-    if (tirer(cartes.some(neuve) ? neuve : (c) => c.sens === nom)) sens[nom] = carte.type;
+  document.querySelectorAll("[data-sens]").forEach((b) => b.addEventListener("click", async () => {
+    const sens = b.dataset.sens, p = partie();
+    const tiree = await tirer({ sens, type: p[sens] === "Action" ? "Verite" : "Action" }, { repli: { sens } });
+    if (tiree) p[sens] = tiree.type;
   }));
 
   function finSens(releve) {
@@ -455,27 +511,50 @@ const Jeux = (() => {
     const jouee = carte;
     ecrire($("carte-boutique"), "Pour prolonger, en boutique : {article}", { article: () => Langue.carte(jouee).boutique });
     $("carte-boutique").classList.remove("hidden");
-    $("carte-actions").replaceChildren(bouton("Choisir un autre sens", () => montrer("sens"), true));
+    poserActions(bouton("Choisir un autre sens", () => montrer("sens"), true));
+    Grimoire.ajuster($("carte-recto"));
   }
 
-  /* ================= 4. SOIRÉE À PLUSIEURS ================= */
+  /* ================= 4. PIOCHE LIBRE ================= */
+  /* Un seul paquet, tiré à tour de rôle : la mécanique des jeux créés sans règle particulière */
+  function peindrePioche() {
+    const p = partie(), choix = jeu.niveaux.filter((n) => n !== "Audacieux");
+    $("pioche-niveaux").classList.toggle("hidden", choix.length < 2);
+    $("pioche-niveaux").replaceChildren(...["", ...choix].map((n) => {
+      const b = bouton(n || "Tout mélanger", () => { p.niveau = n; peindrePioche(); });
+      if (n) b.prepend(icone(NIVEAUX[n]));
+      b.setAttribute("aria-pressed", String(p.niveau === n));
+      return b;
+    }));
+  }
+  const piocher = () => tirer(partie().niveau ? { niveau: partie().niveau } : {});
+  $("pioche-tas").addEventListener("click", piocher);
+  $("btn-piocher").addEventListener("click", piocher);
+  function finPioche(releve) {
+    reagir(releve ? "reussi" : "refus");
+    montrer("pioche");
+  }
+
+  /* ================= 5. SOIRÉE À PLUSIEURS ================= */
   const LONGUEUR = 12;
   const SURNOMS = ["Velours", "Minuit", "Cannelle", "Comète", "Satin", "Jasmin", "Braise", "Mystère", "Étoile", "Caramel"];
-  const nomDe = (i) => soiree.noms[i].trim() || tr("N° {n}", { n: i + 1 });
+  const nomDe = (i) => partie().noms[i].trim() || tr("N° {n}", { n: i + 1 });
 
   function peindreNoms() {
+    const soiree = partie(), [min, max] = jeu.joueurs;
     $("noms").replaceChildren(...soiree.noms.map((nom, i) => {
       const b = bouton("{nom}", () => { soiree.actif = i; peindreNoms(); }, false, { nom: () => nom || tr("N° {n}", { n: i + 1 }) });
       b.className = `nom${i === soiree.actif ? " actuel" : ""}${nom ? "" : " vide"}`;
       return b;
     }));
-    if (soiree.noms.length < 6) $("noms").append(bouton("+ Ajouter", () => { soiree.noms.push(""); soiree.actif = soiree.noms.length - 1; peindreNoms(); }));
-    if (soiree.noms.length > 3) $("noms").append(bouton("− Retirer", () => { soiree.noms.splice(soiree.actif, 1); soiree.actif = Math.min(soiree.actif, soiree.noms.length - 1); peindreNoms(); }));
+    if (soiree.noms.length < max) $("noms").append(bouton("+ Ajouter", () => { soiree.noms.push(""); soiree.actif = soiree.noms.length - 1; peindreNoms(); }));
+    if (soiree.noms.length > min) $("noms").append(bouton("− Retirer", () => { soiree.noms.splice(soiree.actif, 1); soiree.actif = Math.min(soiree.actif, soiree.noms.length - 1); peindreNoms(); }));
     $("surnoms").querySelectorAll("button").forEach((b) => { b.disabled = soiree.noms.includes(tr(b.dataset.tr)); });
     ecrire($("btn-distribuer"), "Distribuer à {n} personnes", { n: soiree.noms.length });
   }
   $("surnoms").append(...SURNOMS.map((s) => {
     const b = bouton(s, () => {
+      const soiree = partie();
       soiree.noms[soiree.actif] = tr(s);
       const libre = soiree.noms.indexOf("");
       if (libre >= 0) soiree.actif = libre;
@@ -493,7 +572,7 @@ const Jeux = (() => {
     const ligne = document.createElement("div");
     ligne.append(...[...rangee].map((touche) => {
       const b = bouton(touche, () => {
-        const nom = soiree.noms[soiree.actif];
+        const soiree = partie(), nom = soiree.noms[soiree.actif];
         if (touche === "⌫") soiree.noms[soiree.actif] = nom.slice(0, -1);
         else if (nom.length < LONGUEUR) soiree.noms[soiree.actif] = nom + (/[^-]$/.test(nom) ? touche.toLowerCase() : touche);
         peindreNoms();
@@ -507,34 +586,34 @@ const Jeux = (() => {
   peindreClavier();
 
   async function distribuer() {
+    const s = session, j = jeu, soiree = partie();
     if (soiree.enCours) return;
-    const s = session, partie = soiree;
-    partie.enCours = true;
+    soiree.enCours = true;
     $("btn-distribuer").disabled = $("btn-redistribuer").disabled = true;
     try {
       const res = await fetch("/api/soiree", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jeton, joueurs: partie.noms.length, deja: partie.distribuees })
+        body: JSON.stringify({ jeton: accesDe(j)?.jeton, jeu: j.id, joueurs: soiree.noms.length, deja: soiree.distribuees })
       });
       const data = await res.json();
-      if (s !== session || partie !== soiree) return; /* « Nouvelle partie » pendant la distribution */
+      if (s !== session || jeu !== j || soiree !== partie()) return; /* « Nouvelle partie » pendant la distribution */
       if (res.status === 403) return expirer();
       if (!res.ok) throw new Error(data.error);
-      partie.mains = data.mains;
-      partie.distribuees = data.distribuees;
-      partie.etats = data.mains.map(() => "");
-      partie.rang = 0;
-      partie.premier = Math.floor(Math.random() * data.mains.length);
+      soiree.mains = data.mains;
+      soiree.distribuees = data.distribuees;
+      soiree.etats = data.mains.map(() => "");
+      soiree.rang = 0;
+      soiree.premier = Math.floor(Math.random() * data.mains.length);
       Sons.jouer("cartes");
       reagir("soiree");
       if (ecran === "noms" || ecran === "bal") montrerMain(0);
     } catch (err) {
-      if (s !== session || partie !== soiree) return;
+      if (s !== session || jeu !== j || soiree !== partie()) return;
       console.error("Distribution :", err.message);
       speakText("Mes cartes se sont mélangées en route. Réessayez dans un instant.");
     } finally {
-      partie.enCours = false;
+      soiree.enCours = false;
       $("btn-distribuer").disabled = $("btn-redistribuer").disabled = false;
     }
   }
@@ -545,14 +624,16 @@ const Jeux = (() => {
   const adresse = (main, nom = "") => `${location.origin}/main.html#${[main, encodeURIComponent(nom), Langue.code === "fr" ? "" : Langue.code].join("~").replace(/~+$/, "")}`;
 
   function montrerMain(i) {
+    const soiree = partie();
     montrer("qr");
     soiree.rang = i;
     ecrire($("qr-rang"), "Main {i} sur {n}", { i: i + 1, n: soiree.mains.length });
     ecrire($("qr-nom"), "{nom}, à vous !", { nom: nomDe(i) });
-    $("qr-fin").textContent = moment(Grimoire.echeance(soiree.mains[i]));
+    ecrire($("qr-consigne"), "Scannez pour recevoir vos {n} cartes secrètes. Elles restent sur votre téléphone jusqu'au {fin}, même sans réseau.", { n: option("cartes_par_main"), fin: () => moment(Grimoire.echeance(soiree.mains[i])) });
     QR.dessiner($("qr-joueur"), adresse(soiree.mains[i], nomDe(i)), { niveau: "Q" });
   }
   function mainSuivante(etat) {
+    const soiree = partie();
     soiree.etats[soiree.rang] = etat;
     const suivante = soiree.etats.findIndex((e, i) => i > soiree.rang && !e);
     if (suivante >= 0) return montrerMain(suivante);
@@ -563,6 +644,8 @@ const Jeux = (() => {
   $("btn-passer-joueur").addEventListener("click", () => mainSuivante("passe"));
 
   function peindreBal() {
+    const soiree = partie();
+    ecrire($("btn-redistribuer"), "Redistribuer {n} cartes chacun", { n: option("cartes_par_main") });
     const presents = soiree.etats.flatMap((e, i) => (e === "scanne" ? [i] : []));
     const premier = presents.includes(soiree.premier) ? soiree.premier : presents[0];
     if (premier === undefined) ecrire($("bal-titre"), "Personne n'a encore sa main");
@@ -577,27 +660,76 @@ const Jeux = (() => {
   }
 
   /* ================= VOILE, SUMUP, CODE CAISSE, TÉLÉPHONE ================= */
-  function tirerLeVoile(ensuite = null) {
-    apresPaiement = ensuite;
-    /* Avant l'achat, on annonce la durée vendue, donnée par le serveur ; l'heure de fin s'affiche après le paiement */
-    ecrire($("voile-telephone"), "Accès {h} h sur votre téléphone : les {n} cartes, Audacieuses comprises", { h: reglages.heuresAcces ?? 24, n: reglages.surTelephone });
+  function tirerLeVoile(voulu = null) {
+    apresPaiement = voulu;
+    const choix = formulesDe(voulu);
+    formule = choix.find((f) => f.id === formule?.id) || choix[0] || null;
+    peindreVoile(choix);
     arreterChrono();
     document.querySelectorAll("[data-ecran]").forEach((e) => { e.inert = true; });
     $("voile").classList.remove("hidden");
-    if (ensuite === "soiree") {
+    if (voulu && deGroupe(voulu)) {
       faireTaire();
-      ecrireBulle("Une soirée distribue jusqu'à **30 cartes secrètes**. Il me faut ma lampe grande ouverte !");
+      ecrireBulle("Une soirée distribue des **cartes secrètes** à chacun. Il me faut ma lampe grande ouverte !");
       showExpression("clindoeil", 2200, true);
     } else reagir("voile");
   }
-  $("btn-debloquer").addEventListener("click", () => tirerLeVoile());
+
+  /* Avant l'achat, on annonce la durée vendue, donnée par le serveur ; l'heure de fin s'affiche après le paiement */
+  function peindreVoile(choix) {
+    const f = formule;
+    $("formules").classList.toggle("hidden", choix.length < 2);
+    $("voile").classList.toggle("nombreux", choix.length > 2);
+    $("formules").replaceChildren(...choix.map((une) => {
+      const b = bouton("{titre}", () => { formule = une; peindreVoile(choix); }, false, { titre: titre(une) });
+      b.append(ecrire(document.createElement("b"), "{prix}", { prix: () => euros(une.prix) }));
+      b.setAttribute("aria-pressed", String(une === f));
+      return b;
+    }));
+    const compris = f ? reglages.jeux.filter((j) => f.jeux.includes(j.id)) : [];
+    const aDeux = compris.filter((j) => !deGroupe(j)), osees = aDeux.some((j) => j.niveaux.includes("Audacieux"));
+    const point = (nom, texte, valeurs) => {
+      const li = document.createElement("li"), svg = dessin(nom);
+      svg.setAttribute("class", "ico");
+      li.append(svg, ecrire(document.createElement("span"), texte, valeurs));
+      return li;
+    };
+    $("voile-liste").replaceChildren(
+      ...aDeux.length ? [
+        point("ico-jeux", "{jeux} : {n} cartes ici, sans limite", { jeux: () => aDeux.map((j) => textes(j).titre).join(", "), n: f.surBorne }),
+        point("ico-mobile", osees ? "Accès {h} h sur votre téléphone : les {n} cartes, Audacieuses comprises" : "Accès {h} h sur votre téléphone : les {n} cartes", { h: f.heures, n: f.surTelephone })
+      ] : [],
+      ...compris.filter(deGroupe).map((j) => point("ico-soiree", "{titre}, de {min} à {max} personnes, avec des mains secrètes", { titre: titre(j), min: j.joueurs[0], max: j.joueurs[1] })),
+      ...compris.length && !aDeux.length ? [point("ico-mobile", "Accès {h} h sur le téléphone de chacun", { h: f.heures })] : []
+    );
+    const parCarte = Boolean(f) && Boolean(reglages.sumup || reglages.comptoir || reglages.solo);
+    $("voile-prix").parentElement.classList.toggle("carte-prete", parCarte);
+    ecrire($("voile-prix"), f ? "{prix}" : "", { prix: () => euros(f.prix) });
+    ecrire($("voile-reglement"), parCarte ? "Réglez par carte : la borne s'ouvre aussitôt."
+      : f && reglages.codeCaisse ? "Réglez à la caisse : l'équipe débloque la borne aussitôt." : "Adressez-vous à l'équipe de la boutique.");
+    $("btn-solo").classList.toggle("hidden", !f || !reglages.solo);
+    $("btn-payer").classList.toggle("hidden", !f || !reglages.sumup);
+    $("btn-comptoir").classList.toggle("hidden", !f || !reglages.comptoir);
+    $("btn-caisse").classList.toggle("hidden", !f || !reglages.codeCaisse);
+  }
+  $("btn-debloquer").addEventListener("click", () => tirerLeVoile(ecran === "menu" ? null : jeu));
   $("btn-voile-retour").addEventListener("click", () => montrer("menu"));
 
   /* Le client scanne, paie chez SumUp ; la borne demande au serveur où en est le paiement, qui interroge SumUp. */
   const reglement = $("pay-dialog");
   const INTERVALLE_MS = 3000;
   const SANS_REPONSE_MS = 20000;
-  let auComptoir = false; /* paiement par l'application SumUp du téléphone de l'équipe */
+  /* Trois façons de payer par carte. « qr » : page SumUp sur le téléphone du client ; « comptoir » : application SumUp du
+     téléphone de l'équipe ; « solo » : lecteur physique SumUp Solo. */
+  const MOYENS = {
+    qr: { route: "/api/paiement", titre: "Payez avec votre téléphone", nouveau: "Nouveau QR code", expire: "Ce QR code a expiré.", panne: "Le paiement par téléphone ne répond pas.",
+      refus: "Le paiement n'est pas passé. Réessayez sur le téléphone, ou demandez un nouveau QR code." },
+    comptoir: { route: "/api/comptoir", titre: "Payez auprès de l'équipe", nouveau: "Renvoyer le montant", expire: "La demande a expiré.", panne: "Le montant n'a pas pu être envoyé." },
+    solo: { route: "/api/solo", titre: "Payez sur le lecteur de carte", nouveau: "Renvoyer au lecteur", expire: "La demande a expiré.", panne: "Le lecteur de carte ne répond pas.",
+      refus: "Le paiement n'est pas passé. Renvoyez le montant au lecteur, ou changez de carte." }
+  };
+  const SOLO = { consigne: "Présentez votre carte sur le lecteur SumUp. La borne s'ouvre toute seule après le paiement.", occupe: "Le lecteur sert déjà un autre client. Réessayez dans une minute.", eteint: "Le lecteur est éteint ou hors réseau. Prévenez l'équipe." };
+  let moyen = "qr";
 
   function peindrePaiement(message, { attente = "", nouveau = false } = {}) {
     if ($("pay-message").dataset.tr !== message) ecrire($("pay-message"), message); /* un lecteur d'écran ne le répète pas */
@@ -620,12 +752,14 @@ const Jeux = (() => {
   }
 
   function encaisser(data) {
-    ({ jeton, telephone, cartes } = data);
     paiement = null;
+    recevoirAcces(data);
     if (reglement.open) reglement.close();
     if (caisse.open) caisse.close();
     debloquer();
   }
+
+  const recevoirAcces = ({ jeton, telephone, formule: numero, jeux }) => acces.push({ jeton, telephone, jeux, formule: reglages.formules.find((f) => f.id === numero) || null });
 
   /* Retire le QR code et l'annule chez SumUp. Un paiement passé à la dernière seconde ouvre quand même la borne. */
   async function renoncer() {
@@ -634,7 +768,7 @@ const Jeux = (() => {
     paiement = null;
     try {
       const data = await demanderEtat(p, true);
-      if (data.etat === "paye" && s === session && !illimite()) encaisser(data);
+      if (data.etat === "paye" && s === session) encaisser(data);
       return data.etat;
     } catch (err) {
       console.warn("Annulation du paiement non confirmée :", err.message); /* il s'éteindra seul au bout de 10 minutes */
@@ -653,15 +787,12 @@ const Jeux = (() => {
       if (data.etat === "expire" || Date.now() > p.fin) {
         const s = session;
         const dernier = await renoncer();
-        if (s === session && dernier !== "paye" && !paiement && reglement.open) peindrePaiement("Aucun paiement n'a été confirmé.", { attente: auComptoir ? "La demande a expiré." : "Ce QR code a expiré.", nouveau: true });
+        if (s === session && dernier !== "paye" && !paiement && reglement.open) peindrePaiement("Aucun paiement n'a été confirmé.", { attente: MOYENS[moyen].expire, nouveau: true });
         return;
       }
-      if (auComptoir) {
-        peindrePaiement(consigneComptoir(p, data), { attente: p.attente });
-        continue;
-      }
-      if (data.etat === "refuse") peindrePaiement("Le paiement n'est pas passé. Réessayez sur le téléphone, ou demandez un nouveau QR code.", { nouveau: true });
-      else peindrePaiement(data.joint ? CONSIGNE : "La connexion ralentit. Si vous avez payé, patientez : la borne continue de vérifier.");
+      if (moyen === "comptoir") peindrePaiement(consigneComptoir(p, data), { attente: p.attente });
+      else if (data.etat === "refuse") peindrePaiement(MOYENS[moyen].refus, { attente: p.attente, nouveau: true });
+      else peindrePaiement(data.joint ? p.consigne : "La connexion ralentit. Si vous avez payé, patientez : la borne continue de vérifier.", { attente: p.attente });
     }
   }
   const CONSIGNE = "Scannez, puis réglez par carte sur la page sécurisée SumUp. La borne s'ouvre toute seule après le paiement.";
@@ -676,13 +807,15 @@ const Jeux = (() => {
   }
 
   let demandePaiement = 0;
-  async function payer(comptoir) {
-    const s = session, d = ++demandePaiement;
-    auComptoir = comptoir;
-    ecrire($("pay-titre"), comptoir ? "Payez auprès de l'équipe" : "Payez avec votre téléphone");
-    ecrire($("pay-nouveau"), comptoir ? "Renvoyer le montant" : "Nouveau QR code");
-    $("pay-prix").textContent = euros(reglages.prix);
-    if (!comptoir && reglages.sumup === "apercu") {
+  async function payer(choisi) {
+    const s = session, d = ++demandePaiement, f = formule;
+    if (!f) return;
+    moyen = choisi;
+    const { route, titre: intitule, nouveau, panne } = MOYENS[moyen];
+    ecrire($("pay-titre"), intitule);
+    ecrire($("pay-nouveau"), nouveau);
+    $("pay-prix").textContent = euros(f.prix);
+    if (moyen === "qr" && reglages.sumup === "apercu") {
       peindrePaiement("Aperçu : aucun paiement n'est possible tant que la clé secrète SumUp n'est pas enregistrée.", { attente: "Exemple : le QR code de paiement SumUp s'affichera ici." });
       if (!reglement.open) reglement.showModal();
       return;
@@ -691,10 +824,11 @@ const Jeux = (() => {
     if (!reglement.open) reglement.showModal();
     if (await renoncer() === "paye" || s !== session || d !== demandePaiement) return;
     try {
-      const res = await fetch(comptoir ? "/api/comptoir" : "/api/paiement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ langue: Langue.code }) });
+      const res = await fetch(route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ langue: Langue.code, formule: f.id }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `statut ${res.status}`);
-      const p = { suivi: data.suivi, fin: Date.now() + data.secondes * 1000, depuis: Date.now(), attente: comptoir ? tr("Demande n° {n}", { n: data.numero }) : "" };
+      if (!res.ok) throw Object.assign(new Error(data.error || `statut ${res.status}`), { motif: data.motif });
+      const attente = { qr: "", comptoir: tr("Demande n° {n}", { n: data.numero }), solo: tr("Le montant est sur le lecteur") }[moyen];
+      const p = { suivi: data.suivi, fin: Date.now() + data.secondes * 1000, depuis: Date.now(), attente, consigne: moyen === "solo" ? SOLO.consigne : CONSIGNE };
       if (s !== session || d !== demandePaiement || !reglement.open) {
         demanderEtat(p, true).catch(() => { /* il s'éteindra seul */ });
         return;
@@ -702,21 +836,19 @@ const Jeux = (() => {
       paiement = p;
       surveillerInactivite(); /* laisse le temps de sortir sa carte */
       $("pay-prix").textContent = euros(data.prix);
-      if (comptoir) peindrePaiement(consigneComptoir(p, { joint: true }), { attente: p.attente });
-      else {
-        peindrePaiement(CONSIGNE);
-        QR.dessiner($("pay-qr"), data.url, { niveau: "Q" });
-      }
+      peindrePaiement(moyen === "comptoir" ? consigneComptoir(p, { joint: true }) : p.consigne, { attente });
+      if (moyen === "qr") QR.dessiner($("pay-qr"), data.url, { niveau: "Q" });
       surveiller(p);
     } catch (err) {
       if (s !== session || d !== demandePaiement) return;
       console.error("Paiement :", err.message);
-      peindrePaiement(reglages.codeCaisse ? "Réessayez dans un instant, ou réglez à la caisse." : "Réessayez dans un instant.", { attente: comptoir ? "Le montant n'a pas pu être envoyé." : "Le paiement par téléphone ne répond pas.", nouveau: true });
+      peindrePaiement(SOLO[err.motif] || (reglages.codeCaisse ? "Réessayez dans un instant, ou réglez à la caisse." : "Réessayez dans un instant."), { attente: panne, nouveau: true });
     }
   }
-  $("btn-payer").addEventListener("click", () => payer(false));
-  $("btn-comptoir").addEventListener("click", () => payer(true));
-  $("pay-nouveau").addEventListener("click", () => payer(auComptoir));
+  $("btn-payer").addEventListener("click", () => payer("qr"));
+  $("btn-comptoir").addEventListener("click", () => payer("comptoir"));
+  $("btn-solo").addEventListener("click", () => payer("solo"));
+  $("pay-nouveau").addEventListener("click", () => payer(moyen));
   $("pay-fermer").addEventListener("click", () => reglement.close());
   reglement.addEventListener("close", () => {
     demandePaiement++;
@@ -757,11 +889,11 @@ const Jeux = (() => {
     peindreCode();
     ecrire($("caisse-message"), "Vérification…");
     try {
-      const res = await fetch("/api/deverrouiller", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      const res = await fetch("/api/deverrouiller", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, formule: formule?.id }) });
       const data = await res.json().catch(() => ({}));
       if (s !== session) return;
       if (res.ok) {
-        ({ jeton, telephone, cartes } = data);
+        recevoirAcces(data);
         caisse.close();
         debloquer();
         return;
@@ -785,54 +917,69 @@ const Jeux = (() => {
     Sons.jouer("tintement");
     eclater();
     reagir("debloque");
-    if (apresPaiement === "soiree") {
-      jeuEnCours = "soiree";
-      ouverts.add("soiree");
-      montrer("noms");
-    } else {
-      montrer(["roue", "duel", "sens"].includes(jeuEnCours) ? jeuEnCours : "menu");
-      ouvrirTelephone();
-    }
+    const voulu = apresPaiement && ouvert(apresPaiement) ? apresPaiement : null;
     apresPaiement = null;
+    if (!voulu) {
+      montrer("menu");
+      ouvrirTelephone();
+    } else {
+      jeu = voulu;
+      entrer(); /* une règle jamais lue passe avant le QR code : « Continuer sur mon téléphone » reste dans la barre */
+      if (!deGroupe(jeu) && !$("regles-dialog").open) ouvrirTelephone();
+    }
   }
 
   /* Le jeton de la borne dure 3 heures : largement assez pour un client, trop peu pour une borne oubliée */
   function expirer() {
-    jeton = telephone = null;
-    cartes = reglages.cartes;
+    acces = acces.filter((a) => a !== accesDe(jeu));
     speakText("Votre partie est terminée sur la borne. Si vous l'avez emportée, elle continue sur votre téléphone.");
     montrer("menu");
   }
 
-  function dessinerTransfert(toile) {
-    if (!telephone) return false;
-    QR.dessiner(toile, adresse(telephone), { niveau: "Q" });
-    return true;
+  /* Un QR code par formule réglée : la dernière d'abord, les autres par leur bouton. Renvoie l'accès dessiné. */
+  function dessinerTransfert(toile, choix, voulu = acces.at(-1)) {
+    choix.classList.toggle("hidden", acces.length < 2);
+    if (!voulu) return null;
+    QR.dessiner(toile, adresse(voulu.telephone), { niveau: "Q" });
+    choix.replaceChildren(...acces.map((a, i) => {
+      const b = bouton(a.formule ? "{titre}" : "N° {n}", () => dessinerTransfert(toile, choix, a), false, { titre: a.formule && titre(a.formule), n: i + 1 });
+      b.setAttribute("aria-pressed", String(a === voulu));
+      return b;
+    }));
+    ecrire($("tel-texte"), "Scannez : vos cartes vous suivent jusqu'au {fin}.", { fin: () => moment(Grimoire.echeance(voulu.telephone)) });
+    return voulu;
   }
   function ouvrirTelephone() {
-    if (!dessinerTransfert($("tel-qr"))) return;
-    ecrire($("tel-texte"), "Scannez : les {n} cartes vous suivent jusqu'au {fin}, Audacieuses comprises.", { n: reglages.surTelephone, fin: moment(Grimoire.echeance(telephone)) });
-    $("tel-dialog").showModal();
+    if (dessinerTransfert($("tel-qr"), $("tel-choix"))) $("tel-dialog").showModal();
   }
   $("btn-emporter").addEventListener("click", ouvrirTelephone);
   $("tel-fermer").addEventListener("click", () => $("tel-dialog").close());
   $("tel-dialog").addEventListener("close", () => QR.effacer($("tel-qr")));
 
   /* ================= COMMANDES COMMUNES ================= */
-  document.querySelectorAll("[data-jeu]").forEach((b) => b.addEventListener("click", () => lancer(b.dataset.jeu)));
   $("btn-menu-jeux").addEventListener("click", () => montrer("menu"));
   $("btn-majeur-jeux").addEventListener("click", () => {
     ouvrirPortes(true);
-    speakText("À la bonne heure ! Quatre jeux, une seule règle : on peut toujours dire non.");
+    speakText("À la bonne heure ! Une seule règle : on peut toujours dire non.");
   });
 
   /* Les textes posés par « ecrire » se traduisent seuls ; restent les dessins et les listes qui dépendent de la langue */
   Langue.surChangement(() => {
     peindreClavier();
     if (ecran === "noms") peindreNoms();
-    if (ecran === "qr") montrerMain(soiree.rang); /* le QR code emporte la langue choisie */
+    if (ecran === "qr") montrerMain(partie().rang); /* le QR code emporte la langue choisie */
     if (ecran === "bal") peindreBal();
   });
+
+  /* ================= PARLER AU DJINN EN PLEINE PARTIE ================= */
+  /* La barre du tchat reste masquée pendant le jeu. Ce bouton la ramène ; la partie, derrière, ne bouge pas. */
+  function parler() {
+    if (!majeur) return;
+    afficherTchatJeux(true);
+    speakText("Je vous écoute : une règle, une hésitation, un conseil ?");
+  }
+  $("btn-djinn").addEventListener("click", parler);
+  $("btn-retour-jeu").addEventListener("click", () => afficherTchatJeux(false));
 
   function ambiance(oui) {
     Sons.activer(oui);
@@ -842,16 +989,17 @@ const Jeux = (() => {
   $("btn-ambiance").addEventListener("click", () => ambiance(!Sons.actif));
 
   return {
-    get deverrouille() { return illimite(); },
+    get deverrouille() { return acces.length > 0; },
     get enReglement() { return paiement !== null; },
+    get numero() { return ecran === "menu" ? null : jeu?.id ?? null; },
     dessinerTransfert,
     actualiser() {
       aJour = false;
       charger();
     },
-    ouvrir(ouvert) {
-      $("porte-jeux").classList.toggle("hidden", ouvert);
-      $("jeux").classList.toggle("hidden", !ouvert);
+    ouvrir(oui) {
+      $("porte-jeux").classList.toggle("hidden", oui);
+      $("jeux").classList.toggle("hidden", !oui);
       rafraichir();
     },
     arriver() {
@@ -861,13 +1009,13 @@ const Jeux = (() => {
     quitter() {
       arreterChrono();
       interrompreCoffret();
-      if (ecran === "carte") montrer(jeuEnCours);
+      demandeTirage++;
+      if (ecran === "carte") montrer(jeu.mecanique);
     },
     reinitialiser() {
       remettreAZero();
       ambiance(false);
-      carte = null;
-      $("carte-recto").replaceChildren();
+      ["carte-recto", "regles-carte", "carte-actions", "formules", "tel-choix", "idle-choix"].forEach((id) => $(id).replaceChildren());
       montrer("menu");
     }
   };

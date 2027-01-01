@@ -351,8 +351,9 @@ btnVoice.addEventListener("click", () => {
 });
 renderVoiceButton();
 
-async function speakText(text, audioBase64 = null) {
-  ecrireBulle(text);
+/* « bulle » : autre texte à afficher, quand la réplique lue est écrite ailleurs (carte d'horoscope) */
+async function speakText(text, audioBase64 = null, bulle = text) {
+  ecrireBulle(bulle);
   if (currentAudio) {
     currentAudio.pause();
     currentAudio = null;
@@ -867,11 +868,26 @@ function afficherPersona(mode) {
   Object.keys(panels).forEach((key) => panels[key].classList.toggle("active", key === mode));
   ecrire(personaRole, personaConfig[mode].role);
   djinnImg.src = personaSprites[mode].closed;
-  /* Les jeux n'utilisent pas l'IA : leur barre remplace celle du tchat */
-  chatForm.classList.toggle("hidden", mode === "jeux");
-  document.getElementById("barre-jeux").classList.toggle("hidden", mode !== "jeux");
+  fermerOracle();
+  fermerProduits();
+  afficherTchatJeux(false);
   if (mode === "jeux") Jeux.arriver();
   else Jeux.quitter();
+}
+
+/* Dans les jeux, leur barre remplace celle du tchat ; le client la rappelle au besoin, sans quitter sa partie (jeux.js) */
+function afficherTchatJeux(ouvert) {
+  const jeux = currentPersona === "jeux";
+  if (jeux && !ouvert && !chatForm.classList.contains("hidden")) { /* retour au jeu : rien ne part sans le client */
+    annulerDictee();
+    abandonnerEnvoi();
+    chatInput.value = "";
+    faireTaire();
+  }
+  panels.jeux.classList.toggle("parle", jeux && ouvert);
+  chatForm.classList.toggle("hidden", jeux && !ouvert);
+  document.getElementById("barre-jeux").classList.toggle("hidden", !jeux || ouvert);
+  document.getElementById("btn-retour-jeu").classList.toggle("hidden", !jeux);
 }
 
 modeBtns.forEach((btn) => {
@@ -902,13 +918,98 @@ modeBtns.forEach((btn) => {
 let demandeTchat = 0; /* seule la dernière question posée reçoit sa réponse à l'écran */
 let question = null; /* la dernière, avec l'échange qui la précède : un changement de drapeau la repose */
 
+/* ================= HOROSCOPE : LA PRÉDICTION SUR UNE CARTE ================= */
+/* L'IA écrit chaque prédiction sur le moment ; rien n'est enregistré. La carte s'affiche à droite, sans coffret. */
+const oracle = document.getElementById("oracle");
+const faceOracle = document.getElementById("oracle-carte");
+const SIGNES = Object.fromEntries([...document.querySelectorAll("#signes [data-prompt]")].map((b) => [b.dataset.prompt.replace(/^Mon signe est /, ""), b.querySelector("b").textContent]));
+const sansAccent = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/* Signe nommé au clavier ou au micro, dans l'une des trois langues : même carte que s'il avait été touché */
+function signeDit(texte) {
+  const mots = sansAccent(texte).split(/[^a-z]+/);
+  return Object.keys(SIGNES).find((fr) => [fr, ...TRADUCTIONS[fr]].some((nom) => mots.includes(sansAccent(nom)))) || null;
+}
+
+function montrerOracle(signe, prediction = "") {
+  document.getElementById("signes").classList.add("hidden");
+  document.getElementById("consigne-signes").classList.add("hidden");
+  oracle.classList.remove("hidden");
+  Grimoire.page(faceOracle, () => ({
+    rang: tr("Votre horoscope"), signe: SIGNES[signe], titre: tr(signe), attente: !prediction,
+    texte: prediction || tr("La brume se dissipe dans ma boule de cristal…")
+  }));
+}
+function fermerOracle() {
+  oracle.classList.add("hidden");
+  faceOracle.replaceChildren();
+  document.getElementById("signes").classList.remove("hidden");
+  document.getElementById("consigne-signes").classList.remove("hidden");
+}
+document.getElementById("btn-autre-signe").addEventListener("click", () => {
+  demandeTchat++; /* une prédiction encore attendue ne rouvre pas la carte */
+  question = null;
+  faireTaire();
+  fermerOracle();
+  speakText("Un autre signe ? Touchez-le, les astres n'attendent que lui.");
+});
+
+/* ================= CONSEIL EXPERT : PRODUITS DEMANDÉS ================= */
+/* Trois fiches au plus, lues par le serveur dans le catalogue de Personal Shopper. Les photos restent derrière la porte 18+. */
+const vitrineProduits = document.getElementById("produits");
+let produitsMontres = [];
+function peindreProduits() {
+  const noeud = (balise, classe, texte = "") => Object.assign(document.createElement(balise), { className: classe, textContent: texte });
+  document.getElementById("produits-liste").replaceChildren(...produitsMontres.map((p) => {
+    const fiche = noeud("article", "produit"), cadre = noeud("div", "produit-photo"), infos = noeud("div", "produit-infos");
+    if (p.photo && majeur) {
+      const photo = Object.assign(new Image(), { alt: "", width: 480, height: 480 });
+      photo.addEventListener("error", () => cadre.replaceChildren(ecrire(noeud("p", "muted"), "Photo indisponible")));
+      photo.src = p.photo;
+      cadre.append(photo);
+    } else if (p.photo) {
+      const b = ecrire(noeud("button", "btn"), "J'ai 18 ans ou plus");
+      b.type = "button";
+      b.addEventListener("click", () => { ouvrirPortes(true); peindreProduits(); });
+      cadre.append(ecrire(noeud("p", "muted"), "Photo réservée aux adultes"), b);
+    } else cadre.append(ecrire(noeud("p", "muted"), "Photo indisponible"));
+    const nom = noeud("h3", "", p.nom);
+    nom.lang = "fr"; /* le catalogue est en français */
+    infos.append(nom, noeud("p", "produit-marque", p.marque));
+    if (p.prix) infos.append(ecrire(noeud("p", "produit-prix"), "Prix conseillé : {prix}", { prix: () => Langue.euros(p.prix) }));
+    if (p.soin) infos.append(Object.assign(noeud("p", "produit-soin", p.soin), { lang: "fr" }));
+    infos.append(ecrire(noeud("p", "produit-ref"), "Réf. {n}", { n: p.reference }));
+    fiche.append(cadre, infos);
+    return fiche;
+  }));
+}
+function montrerProduits(produits) {
+  if (!produits?.length) return; /* la conversation continue : les fiches déjà à l'écran restent */
+  produitsMontres = produits;
+  peindreProduits();
+  vitrineProduits.dataset.nombre = produits.length;
+  vitrineProduits.classList.remove("hidden");
+  document.getElementById("envies").classList.add("hidden");
+  document.getElementById("consigne-envies").classList.add("hidden");
+}
+function fermerProduits() {
+  produitsMontres = [];
+  document.getElementById("produits-liste").replaceChildren();
+  vitrineProduits.classList.add("hidden");
+  document.getElementById("envies").classList.remove("hidden");
+  document.getElementById("consigne-envies").classList.remove("hidden");
+}
+document.getElementById("btn-produits-retour").addEventListener("click", fermerProduits);
+
 /* « bouton » : question toute prête, déjà dans la langue de l'écran. Le Djinn n'a pas à la deviner. */
 async function sendChatMessage(text, bouton = false) {
   if (!text.trim() || generation) return;
   if (envoiDictee) chatInput.value = ""; /* une envie touchée pendant la relecture remplace la dictée */
   abandonnerEnvoi();
   const demande = ++demandeTchat;
-  const posee = question = { text, avant: [...chatHistory], reponse: null };
+  const posee = question = { text, avant: [...chatHistory], reponse: null, signe: currentPersona === "voyant" ? signeDit(text) : null };
+  if (posee.signe) montrerOracle(posee.signe);
+  else if (currentPersona === "voyant") fermerOracle();
   ecrireBulle("Djinn Fizz consulte sa lampe…");
   const thinkingStart = Date.now(); /* pour garantir une réflexion bien visible */
   pendingWink = false;
@@ -932,6 +1033,7 @@ async function sendChatMessage(text, bouton = false) {
         history: chatHistory,
         langue: Langue.code,
         langueChoisie: bouton || Langue.choisie,
+        jeu: currentPersona === "jeux" ? Jeux.numero : undefined,
         voice: voiceEnabled
       })
     });
@@ -951,12 +1053,17 @@ async function sendChatMessage(text, bouton = false) {
     const waitMs = Math.max(0, minThinkMs - elapsed);
     setTimeout(() => {
       if (demande !== demandeTchat) return;
-      posee.reponse = reply;
-      speakText(reply, data.audioBase64 || null);
+      if (posee.signe) {
+        posee.reponse = "Les astres ont parlé. Lisez votre carte.";
+        montrerOracle(posee.signe, reply.replaceAll("**", ""));
+      } else posee.reponse = reply;
+      if (currentPersona === "professeur") montrerProduits(data.produits);
+      speakText(reply, data.audioBase64 || null, posee.reponse);
     }, waitMs);
   } catch (err) {
     if (demande !== demandeTchat) return;
     question = null;
+    if (posee.signe) fermerOracle();
     const elapsedErr = Date.now() - thinkingStart;
     const waitErrMs = Math.max(0, 1500 - elapsedErr);
     setTimeout(() => {
@@ -1001,17 +1108,18 @@ chatInput.addEventListener("blur", () => {
 /* ================= DICTÉE AU MICRO ================= */
 /* Le son n'est gardé ni sur la borne ni sur le serveur : il est transcrit, puis oublié. */
 const btnMicro = document.getElementById("btn-micro");
+const onde = document.getElementById("onde");
 const amorce = document.getElementById("amorce");
 const microPossible = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.AudioContext);
 const DICTEE_MAX_MS = 15000, SILENCE_MS = 1600, SANS_VOIX_MS = 6000, SEUIL_VOIX = 0.018;
 let dictee = null;
 let etatDictee = ""; /* « », « ecoute » ou « transcrit » */
-const ENVOI_S = 3; /* le client relit ce que le Djinn a compris avant que la question ne parte */
-let envoiDictee = null; /* { texte, minuterie } pendant ce compte à rebours */
+const RELECTURE_S = 3; /* si /admin ne répond pas : le client relit ce que le Djinn a compris avant que la question ne parte */
+let envoiDictee = null; /* { texte, minuterie } pendant cette relecture */
 
 /* « Une envie ? Dites-le (micro) ou tapez-le (clavier) » : les pictogrammes sont dans la phrase */
 function peindreAmorce() {
-  const phrases = etatDictee === "ecoute" ? ["Je vous écoute… touchez pour terminer"] : etatDictee ? ["Je note…"]
+  const phrases = etatDictee === "ecoute" ? [] : etatDictee ? ["Je note…"]
     : ["Une envie ?", microPossible ? "Dites-le {micro} ou tapez-le {clavier}" : "Tapez-la {clavier}"];
   amorce.replaceChildren(...phrases.flatMap((phrase, i) => typo(tr(phrase)).split(/(\{\w+\})/).filter((m) => m.trim()).map((bout) => {
     const nom = /^\{(\w+)\}$/.exec(bout)?.[1];
@@ -1027,25 +1135,36 @@ function peindreAmorce() {
 function etatMicro(etat) {
   etatDictee = etat;
   btnMicro.classList.toggle("ecoute", etat === "ecoute");
+  document.getElementById("saisie").classList.toggle("enregistre", etat === "ecoute");
+  onde.classList.toggle("hidden", etat !== "ecoute");
   btnMicro.disabled = etat === "transcrit";
   chatInput.disabled = etat !== "";
   peindreAmorce();
 }
 
-/* La phrase comprise est dans le champ, et en entier dans la bulle. Sans geste du client, elle part au bout de 3 secondes. */
+/* La phrase comprise est dans le champ, et en entier dans la bulle. Le délai se règle dans /admin : au-delà de 0, la phrase
+   part seule à la fin du compte à rebours ; à 0, rien ne part sans « Oui, c'est ça ». Toucher le champ arrête tout. */
 const btnCorriger = document.getElementById("btn-corriger");
 const libelleEnvoi = document.querySelector("#chat-send-btn span");
 const btnEnvoyer = document.getElementById("chat-send-btn");
 const decompte = document.getElementById("decompte");
-const bulleComprise = (texte) => ecrireBulle(tr("J'ai compris : « {texte} »", { texte }));
 
 function annoncerEnvoi(texte) {
   abandonnerEnvoi();
   faireTaire();
+  const delai = infosBoutique?.relecture ?? RELECTURE_S, seul = delai > 0;
+  const libelle = seul ? "Envoyer maintenant" : "Oui, c'est ça";
   chatInput.value = texte;
-  bulleComprise(texte);
-  const fin = Date.now() + ENVOI_S * 1000;
+  ecrireBulle(tr(seul ? "J'ai compris : « {texte} »" : "J'ai compris : « {texte} ». C'est bien ça ?", { texte }));
   const courant = envoiDictee = { texte, minuterie: null };
+  ecrire(libelleEnvoi, libelle);
+  btnEnvoyer.setAttribute("aria-label", tr(libelle));
+  chatForm.classList.add("relecture");
+  chatForm.classList.toggle("sans-delai", !seul);
+  btnCorriger.classList.remove("hidden");
+  if (!seul) return;
+  chatForm.style.setProperty("--relecture", `${delai}s`);
+  const fin = Date.now() + delai * 1000;
   const battre = () => {
     if (envoiDictee !== courant) return;
     const reste = Math.ceil((fin - Date.now()) / 1000);
@@ -1053,10 +1172,6 @@ function annoncerEnvoi(texte) {
     else if (generation) corrigerEnvoi(); /* une affiche se crée : la phrase attend dans le champ */
     else chatForm.requestSubmit();
   };
-  ecrire(libelleEnvoi, "Envoyer maintenant");
-  btnEnvoyer.setAttribute("aria-label", tr("Envoyer maintenant"));
-  chatForm.classList.add("relecture");
-  btnCorriger.classList.remove("hidden");
   courant.minuterie = setInterval(battre, 100);
   battre();
 }
@@ -1066,7 +1181,7 @@ function abandonnerEnvoi() {
   if (!envoiDictee) return;
   clearInterval(envoiDictee.minuterie);
   envoiDictee = null;
-  chatForm.classList.remove("relecture");
+  chatForm.classList.remove("relecture", "sans-delai");
   btnCorriger.classList.add("hidden");
   ecrire(libelleEnvoi, "Envoyer");
   btnEnvoyer.setAttribute("aria-label", tr("Envoyer"));
@@ -1117,6 +1232,7 @@ async function dicter() {
     faireTaire(); /* le Djinn se tait pour écouter */
     chatInput.value = "";
     etatMicro("ecoute");
+    ecrireBulle("Je vous écoute… Touchez le micro pour terminer.");
     setAvatarState("state-listening");
     const son = await enregistrer(flux, courante);
     flux.getTracks().forEach((piste) => piste.stop());
@@ -1144,6 +1260,55 @@ async function dicter() {
   else annoncerEnvoi(texte);
 }
 
+/* La voix du client, en direct : des barres pour les fréquences, du grave à l'aigu, et l'onde elle-même par-dessus.
+   30 images par seconde et une trentaine de barres, dans un seul canevas : léger pour la tablette. Renvoie de quoi l'arrêter. */
+const BARRES = 30, GRAVE_HZ = 90, AIGU_HZ = 5000;
+function dessinerOnde(analyse) {
+  analyse.smoothingTimeConstant = 0.72;
+  const echelle = Math.min(devicePixelRatio || 1, 1.5), { clientWidth: l, clientHeight: h } = onde;
+  onde.width = Math.round(l * echelle);
+  onde.height = Math.round(h * echelle);
+  const c = onde.getContext("2d"), notes = new Uint8Array(analyse.frequencyBinCount), forme = new Float32Array(1024);
+  const rangDe = (hz) => hz / (analyse.context.sampleRate / 2) * notes.length;
+  const bornes = Array.from({ length: BARRES + 1 }, (_, i) => Math.round(rangDe(GRAVE_HZ * (AIGU_HZ / GRAVE_HZ) ** (i / BARRES))));
+  const cadence = matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 32;
+  c.scale(echelle, echelle);
+  c.lineCap = c.lineJoin = "round";
+  let image = null, derniere = 0;
+  const tracer = (instant) => {
+    image = requestAnimationFrame(tracer);
+    if (instant - derniere < cadence) return;
+    derniere = instant;
+    analyse.getByteFrequencyData(notes);
+    analyse.getFloatTimeDomainData(forme);
+    c.clearRect(0, 0, l, h);
+    const pas = l / BARRES;
+    c.strokeStyle = "rgba(122, 79, 181, 0.42)";
+    c.lineWidth = Math.max(2, pas * 0.42);
+    c.beginPath();
+    for (let i = 0; i < BARRES; i++) {
+      let fort = 0;
+      for (let k = bornes[i]; k <= Math.max(bornes[i], bornes[i + 1] - 1); k++) fort = Math.max(fort, notes[k]);
+      const demi = Math.max(1, (fort / 255) ** 1.4 * (h / 2 - 5)), x = (i + 0.5) * pas;
+      c.moveTo(x, h / 2 - demi);
+      c.lineTo(x, h / 2 + demi);
+    }
+    c.stroke();
+    c.strokeStyle = "#b3204f";
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let x = 0; x <= l; x += 3) {
+      const bord = Math.sin(Math.PI * x / l); /* l'onde naît et meurt au repos, aux deux bouts du champ */
+      const y = h / 2 - Math.max(-1, Math.min(1, forme[Math.floor(x / l * (forme.length - 1))] * 5)) * bord * (h / 2 - 5);
+      if (x) c.lineTo(x, y);
+      else c.moveTo(x, y);
+    }
+    c.stroke();
+  };
+  tracer(performance.now());
+  return () => cancelAnimationFrame(image);
+}
+
 /* S'arrête seul après un silence. Renvoie null si personne n'a parlé : rien n'est alors envoyé, ni facturé. */
 async function enregistrer(flux, courante) {
   const type = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t));
@@ -1155,17 +1320,19 @@ async function enregistrer(flux, courante) {
 
   const contexte = new AudioContext(), analyse = contexte.createAnalyser();
   contexte.createMediaStreamSource(flux).connect(analyse);
-  const onde = new Float32Array(analyse.fftSize);
+  const signal = new Float32Array(analyse.fftSize);
+  const eteindreOnde = dessinerOnde(analyse);
   const debut = Date.now();
   let aParle = false, dernierSon = debut;
   const veille = setInterval(() => {
-    analyse.getFloatTimeDomainData(onde);
-    if (Math.sqrt(onde.reduce((s, v) => s + v * v, 0) / onde.length) > SEUIL_VOIX) { aParle = true; dernierSon = Date.now(); }
+    analyse.getFloatTimeDomainData(signal);
+    if (Math.sqrt(signal.reduce((s, v) => s + v * v, 0) / signal.length) > SEUIL_VOIX) { aParle = true; dernierSon = Date.now(); }
     if (Date.now() - debut > DICTEE_MAX_MS || Date.now() - dernierSon > (aParle ? SILENCE_MS : SANS_VOIX_MS)) courante.arreter();
   }, 100);
   enregistreur.start();
   await termine;
   clearInterval(veille);
+  eteindreOnde();
   contexte.close();
   return aParle ? new Blob(morceaux, { type: enregistreur.mimeType }) : null;
 }
@@ -1214,7 +1381,7 @@ function appliquerReglages() {
   infosRecues = null;
   changerAccueils(infosBoutique.accueils);
   peindreCoordonnees();
-  if (!premiere) Jeux.actualiser(); /* prix, cartes, moyens de paiement */
+  if (!premiere) Jeux.actualiser(); /* jeux, formules, cartes, moyens de paiement */
 }
 
 async function verifierReglages() {
@@ -1230,13 +1397,10 @@ async function verifierReglages() {
 }
 
 Langue.surChangement(() => {
-  ecrireBulle(bulle);
   peindreAmorce();
   peindreCoordonnees();
-  if (envoiDictee) { /* la phrase comprise ne change pas, seul le Djinn change de langue */
-    btnEnvoyer.setAttribute("aria-label", tr("Envoyer maintenant"));
-    return bulleComprise(envoiDictee.texte);
-  }
+  if (envoiDictee) return corrigerEnvoi(); /* drapeau touché pendant la relecture : plus rien ne part sans un nouveau geste */
+  ecrireBulle(bulle);
   /* Réponse de l'IA affichée, lue ou attendue : le Djinn la redonne dans la nouvelle langue */
   if (!question || dictee || generation || (question.reponse !== null && bulle !== question.reponse)) return;
   chatHistory = question.avant;
@@ -1318,7 +1482,7 @@ function avertir() {
     if (reste <= 0) clientSuivant();
   };
   /* Partie payée : dernière occasion de l'emporter, sans prolonger son échéance */
-  idleTransfert.classList.toggle("hidden", !Jeux.dessinerTransfert(document.getElementById("idle-qr")));
+  idleTransfert.classList.toggle("hidden", !Jeux.dessinerTransfert(document.getElementById("idle-qr"), document.getElementById("idle-choix")));
   clearInterval(compteARebours);
   compteARebours = setInterval(battre, 250);
   idleDialog.showModal();
