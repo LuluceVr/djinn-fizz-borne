@@ -1,6 +1,6 @@
--- NON EXÉCUTÉ. À lancer avec la migration de l'étape 2 de la V2.
+-- EXÉCUTÉ le 1er janvier 2027, après sources/base/etape-2.sql.
 -- Ajoute des colonnes facultatives ; aucune colonne ni aucun texte existant n'est modifié.
--- Une fois remplies, ces colonnes passent avant les textes du code (netlify/lib/traductions.mjs et coordonnees.mjs).
+-- Une fois remplies, ces colonnes passent avant les textes du code (netlify/lib/traductions.mjs et reglages.mjs).
 -- L'empreinte est celle du texte français traduit : une carte modifiée depuis reste vide, au lieu de recevoir une
 -- traduction périmée. Une traduction déjà présente n'est jamais remplacée : relancer le script est sans risque.
 -- La carte n° 68 (poppers) reste vide : elle n'est jamais jouée. La requête finale liste les cartes sans traduction.

@@ -2,15 +2,17 @@ import { randomBytes } from "node:crypto";
 import { cleDatee, clesPerimees, magasin, perimee } from "./temporaire.mjs";
 import { empreinte } from "./jetons.mjs";
 
-/* Code caisse : 5 essais par quart d'heure depuis une même connexion, 30 toutes connexions confondues.
+/* Code caisse et mot de passe de /admin : 5 essais par quart d'heure depuis une même connexion, 30 toutes connexions
+   confondues. Chacun a son compteur : une attaque sur /admin ne bloque pas la caisse.
    L'essai est inscrit AVANT la vérification du code : en envoyer cent d'un coup ne sert à rien. */
-const NOM = "essais-code";
+const CAISSE = "essais-code";
+export const ADMIN = "essais-admin";
 const MINUTES = 15;
 const PAR_CONNEXION = 5;
 const EN_TOUT = 30;
 
-export async function inscrireEssai(adresse) {
-  const essais = magasin(NOM);
+export async function inscrireEssai(adresse, nom = CAISSE) {
+  const essais = magasin(nom);
   const connexion = empreinte(`connexion ${adresse}`); /* l'adresse elle-même n'est pas conservée */
   const cle = cleDatee(MINUTES, `${connexion}.${randomBytes(6).toString("hex")}`);
   await essais.set(cle, "1");
@@ -25,6 +27,5 @@ export async function inscrireEssai(adresse) {
 }
 
 export async function effacerEssais() {
-  const cles = await clesPerimees(NOM);
-  await Promise.all(cles.map((cle) => magasin(NOM).delete(cle)));
+  for (const nom of [CAISSE, ADMIN]) await Promise.all((await clesPerimees(nom)).map((cle) => magasin(nom).delete(cle)));
 }

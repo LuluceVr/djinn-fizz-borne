@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0714" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Administration — Djinn Fizz</title>
+  <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <main class="seuil hidden" id="vue-connexion">
+    <img src="/images/portrait-professeur.jpg" alt="" width="112" height="112" />
+    <h1>La réserve du Djinn</h1>
+    <form id="connexion" novalidate>
+      <label for="mot-de-passe">Mot de passe d'administration</label>
+      <input id="mot-de-passe" type="password" autocomplete="current-password" maxlength="200" required />
+      <p class="erreur" id="connexion-erreur" role="alert"></p>
+      <button type="submit" class="btn principal" id="btn-connexion">Entrer</button>
+      <p class="aide">La session dure 8 heures. Fermer l'onglet la termine.</p>
+    </form>
+  </main>
+
+  <div class="atelier hidden" id="vue-reglages">
+    <header>
+      <img src="/images/portrait-animateur.jpg" alt="" width="52" height="52" />
+      <div><h1>Djinn Fizz</h1><p id="derniere"></p></div>
+      <a class="btn" href="/" target="_blank" rel="noopener">Voir la borne</a>
+      <button type="button" class="btn" id="btn-quitter">Se déconnecter</button>
+    </header>
+
+    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier » et le code caisse agissent sur la vraie boutique.</p>
+
+    <div class="corps">
+      <nav aria-label="Rubriques">
+        <a href="#boutique">Boutique</a>
+        <a href="#accueil">Mots d'accueil</a>
+        <a href="#jeux">Jeux et paiement</a>
+        <a href="#discretion">Discrétion</a>
+        <a href="#credits">Crédits IA</a>
+        <a href="#code">Code caisse</a>
+      </nav>
+
+      <div class="rubriques">
+        <form id="reglages" novalidate>
+          <section id="boutique">
+            <h2>Boutique</h2>
+            <p class="intro">Affichée sous le Djinn. Un champ vide masque l'information.</p>
+            <div class="champ large"><label for="adresse">Adresse</label><input id="adresse" maxlength="120" /></div>
+            <div class="champ"><label for="horaires">Horaires</label><input id="horaires" maxlength="80" /></div>
+            <div class="champ"><label for="horaires_en">Horaires en anglais</label><input id="horaires_en" maxlength="80" lang="en" /></div>
+            <div class="champ"><label for="horaires_es">Horaires en espagnol</label><input id="horaires_es" maxlength="80" lang="es" /></div>
+          </section>
+
+          <section id="accueil">
+            <h2>Mots d'accueil</h2>
+            <p class="intro">Ce que le Djinn dit en arrivant dans chaque espace. Un champ vide reprend la phrase d'origine, affichée en gris. Entourez un mot de deux étoiles pour le mettre en valeur : **Djinn Fizz**.</p>
+            <div class="langues" role="group" aria-label="Langue des mots d'accueil">
+              <button type="button" data-langue="fr" aria-pressed="true">Français</button>
+              <button type="button" data-langue="en" aria-pressed="false">Anglais</button>
+              <button type="button" data-langue="es" aria-pressed="false">Espagnol</button>
+            </div>
+            <div id="accueils"></div>
+            <p class="erreur" data-erreur="accueils" role="alert"></p>
+          </section>
+
+          <section id="jeux">
+            <h2>Jeux et paiement</h2>
+            <div class="champ"><label for="prix_jeu_eur">Prix des quatre jeux</label><span class="unite"><input id="prix_jeu_eur" type="number" min="1" max="100" step="0.01" inputmode="decimal" /><i>€</i></span></div>
+            <div class="champ"><label for="tours_gratuits">Cartes offertes avant paiement</label><span class="unite"><input id="tours_gratuits" type="number" min="0" max="20" step="1" inputmode="numeric" /><i>cartes</i></span></div>
+            <label class="bascule ligne"><input id="qr_sumup_actif" type="checkbox" /><span><b>Paiement par QR code SumUp</b><small>Le client règle sur son propre téléphone.</small></span></label>
+            <label class="bascule"><input id="code_caisse_actif" type="checkbox" /><span><b>Paiement auprès de l'équipe</b><small>Code caisse sur la borne et téléphone de l'équipe.</small></span></label>
+            <label class="bascule"><input id="coffret_anime" type="checkbox" /><span><b>Ouverture animée du coffret</b><small>À couper si la tablette ralentit.</small></span></label>
+          </section>
+
+          <section id="discretion">
+            <h2>Discrétion</h2>
+            <p class="intro">Sans geste du client, la borne efface tout. Les 30 dernières secondes affichent un avertissement.</p>
+            <div class="champ"><label for="inactivite_s">Visite simple</label><span class="unite"><input id="inactivite_s" type="number" min="1.5" max="15" step="0.5" inputmode="decimal" data-secondes /><i>minutes</i></span></div>
+            <div class="champ"><label for="inactivite_payee_s">Partie payée</label><span class="unite"><input id="inactivite_payee_s" type="number" min="3" max="30" step="0.5" inputmode="decimal" data-secondes /><i>minutes</i></span><small>Passé ce délai, la partie est perdue sur la borne. Le client la garde s'il l'a emportée sur son téléphone.</small></div>
+          </section>
+
+          <section id="credits">
+            <h2>Crédits IA</h2>
+            <p class="intro">Limites par heure pour une même connexion. Sur une journée, toutes connexions réunies, la borne s'arrête à douze fois ces chiffres.</p>
+            <div class="champ"><label for="dictees_par_heure">Dictées au micro</label><span class="unite"><input id="dictees_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span></div>
+            <div class="champ"><label for="questions_par_heure">Questions au Djinn</label><span class="unite"><input id="questions_par_heure" type="number" min="10" max="1000" step="1" inputmode="numeric" /><i>par heure</i></span></div>
+            <div class="champ"><label for="voix_par_heure">Réponses lues à voix haute</label><span class="unite"><input id="voix_par_heure" type="number" min="5" max="600" step="1" inputmode="numeric" /><i>par heure</i></span><small>Au-delà, le Djinn répond par écrit.</small></div>
+          </section>
+        </form>
+
+        <form id="form-code" novalidate>
+          <section id="code">
+            <h2>Code caisse</h2>
+            <p class="intro"><span id="code-etat"></span> Un nouveau code agit tout de suite, sans passer par le brouillon, et déconnecte les téléphones de l'équipe.</p>
+            <div class="champ"><label for="nouveau-code">Nouveau code à 6 chiffres</label><input id="nouveau-code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" /><p class="erreur" id="code-erreur" role="alert"></p></div>
+            <button type="submit" class="btn">Changer le code</button>
+          </section>
+        </form>
+      </div>
+    </div>
+
+    <footer>
+      <p id="etat" role="status"></p>
+      <button type="button" class="btn discret hidden" id="btn-abandonner">Abandonner le brouillon</button>
+      <button type="button" class="btn" id="btn-brouillon" disabled>Enregistrer le brouillon</button>
+      <button type="button" class="btn principal" id="btn-publier" disabled>Publier sur la borne</button>
+    </footer>
+  </div>
+
+  <dialog id="confirmation" aria-labelledby="confirmation-titre">
+    <h2 id="confirmation-titre"></h2>
+    <ul id="confirmation-liste"></ul>
+    <p id="confirmation-texte"></p>
+    <div><button type="button" class="btn" id="confirmation-non">Annuler</button><button type="button" class="btn principal" id="confirmation-oui"></button></div>
+  </dialog>
+
+  <script src="/accueils.js"></script>
+  <script src="/traductions.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

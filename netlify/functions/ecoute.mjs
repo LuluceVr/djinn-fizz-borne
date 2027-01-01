@@ -1,4 +1,7 @@
+import { boutique } from "../lib/cartes.mjs";
 import { langueValide } from "../lib/langues.mjs";
+import { permis } from "../lib/quotas.mjs";
+import { completer } from "../lib/reglages.mjs";
 
 /* Dictée au micro : le son part chez OpenAI pour être transcrit. Il n'est ni enregistré ici, ni écrit dans les journaux. */
 const POIDS_MAX = 1_500_000; /* 15 secondes de voix pèsent moins de 300 Ko */
@@ -19,7 +22,7 @@ const recite = (texte) => { const t = lettres(texte); return t.length > 25 && RE
 
 const refus = (statut, error) => Response.json({ error }, { status: statut });
 
-export default async (req) => {
+export default async (req, context) => {
   const type = (req.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!TYPES[type]) return refus(415, "Format audio non pris en charge.");
   if (Number(req.headers.get("content-length")) > POIDS_MAX) return refus(413, "Message trop long.");
@@ -29,6 +32,8 @@ export default async (req) => {
 
   const cle = (process.env.OPENAI_API_KEY || "").trim();
   if (!cle) return refus(503, "La dictée n'est pas configurée.");
+  const { dictees_par_heure: limite } = completer(await boutique().then((b) => b.reglages, () => null));
+  if (!await permis("dictee", limite, context?.ip)) return refus(429, "Trop de dictées pour l'instant.");
   const langue = langueValide(new URL(req.url).searchParams.get("langue"));
   const envoi = new FormData();
   envoi.set("file", new Blob([son], { type }), `voix.${TYPES[type]}`);
@@ -50,7 +55,8 @@ export default async (req) => {
   }
 };
 
-/* Chaque dictée est facturée : un client n'en enchaîne jamais autant, un abus oui. */
+/* Chaque dictée est facturée. Cette limite par minute arrête une rafale avant même d'atteindre la fonction ; celles de
+   l'heure et du jour (quotas.mjs) bornent la dépense. */
 export const config = {
   path: "/api/ecoute",
   method: "POST",

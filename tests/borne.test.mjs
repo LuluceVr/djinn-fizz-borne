@@ -15,7 +15,7 @@ const dicter = (body, type = "audio/webm;codecs=opus", langue = "fr") =>
 
 test("la dictée n'envoie à OpenAI qu'un son court, d'un format connu", async () => {
   let appels = 0;
-  globalThis.fetch = async () => { appels++; return Response.json({ text: " Bonsoir " }); };
+  globalThis.fetch = async (url) => { if (String(url).includes("openai")) appels++; return Response.json({ text: " Bonsoir " }); };
   assert.equal((await dicter("x", "text/plain")).status, 415);
   assert.equal((await dicter("")).status, 400);
   assert.equal((await dicter(new Uint8Array(1_500_001))).status, 413);
@@ -26,7 +26,7 @@ test("la dictée n'envoie à OpenAI qu'un son court, d'un format connu", async (
 
 test("le vocabulaire récité sur un silence n'est pas pris pour une demande", async () => {
   let envoye;
-  globalThis.fetch = async (_, { body }) => { envoye = body.get("prompt"); return Response.json({ text: envoye.replace(":", ",").replaceAll(" ", "-") }); };
+  globalThis.fetch = async (url, { body }) => { if (!String(url).includes("openai")) return new Response("", { status: 500 }); envoye = body.get("prompt"); return Response.json({ text: envoye.replace(":", ",").replaceAll(" ", "-") }); };
   assert.deepEqual(await (await dicter("son", "audio/mp4", "es")).json(), { texte: "" });
   assert.match(envoye, /aceite de masaje/);
 });
@@ -40,8 +40,10 @@ test("une panne d'OpenAI ne renvoie aucun détail technique", async () => {
 
 test("adresse et horaires : valeurs du code, puis colonnes Supabase, et l'écran tient sans base", async () => {
   let reglages = null;
-  globalThis.fetch = async (url) => reglages ? Response.json([String(url).includes("config_djinn") ? reglages : { id: 1 }]) : new Response("", { status: 500 });
-  const { coordonnees } = await import("../netlify/lib/coordonnees.mjs");
+  globalThis.fetch = async () => new Response("", { status: 500 });
+  const { pourLaBorne } = await import("../netlify/lib/reglages.mjs");
+  const { default: boutique } = await import("../netlify/functions/boutique.mjs");
+  const coordonnees = async () => { const { adresse, horaires } = reglages ? pourLaBorne(reglages) : await (await boutique()).json(); return { adresse, horaires }; };
   assert.deepEqual(await coordonnees(), {
     adresse: "76, rue Saint-Denis, 75001 Paris",
     horaires: { fr: "7j/7, de 10 h à 2 h", en: "Open daily, 10 am to 2 am", es: "Todos los días, de 10:00 a 2:00" }

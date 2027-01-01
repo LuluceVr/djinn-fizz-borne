@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
+import { echeancePayee } from "../lib/acces.mjs";
 import { boutique, cartesSoiree, cartesSoireeAppoint } from "../lib/cartes.mjs";
 import { signerJusque, verifier } from "../lib/jetons.mjs";
 
 const PAR_MAIN = 5;
-const HEURES = 24;
 
 function melanger(liste) {
   const l = [...liste];
@@ -42,8 +42,8 @@ export default async (req) => {
   const deja = Array.isArray(demande.deja) ? demande.deja.filter(Number.isInteger).slice(0, 500) : [];
 
   try {
-    /* Une main donnée par un téléphone s'éteint avec son accès : distribuer ne prolonge jamais les 24 heures payées */
-    const echeance = acces.type === "d" ? acces.fin / 1000 : Math.floor(Date.now() / 1000) + HEURES * 3600;
+    /* Une main s'éteint avec l'accès payé, qu'elle vienne de la borne ou d'un téléphone : distribuer ne prolonge rien */
+    const echeance = echeancePayee(acces);
     const mains = distribuer((await boutique()).cartes, joueurs, deja);
     return Response.json({
       mains: mains.map((main) => signerJusque("s", echeance, main.map((c) => c.id).join("-"))),

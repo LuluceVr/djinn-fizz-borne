@@ -96,15 +96,15 @@ const Jeux = (() => {
 
   /* ================= CARTES D'ESSAI ET RÉGLAGES ================= */
   let chargement = null;
-  let chargeLe = 0;
+  let aJour = false; /* « actualiser », appelé entre deux clients, le remet à faux */
   function charger() {
-    if (reglages && Date.now() - chargeLe < 300000) return Promise.resolve();
+    if (reglages && aJour) return Promise.resolve();
     return (chargement ||= (async () => {
       try {
         const res = await fetch("/api/jeux");
         if (!res.ok) throw new Error(`statut ${res.status}`);
         reglages = await res.json();
-        chargeLe = Date.now();
+        aJour = true;
         try { localStorage.setItem(COPIE, JSON.stringify(reglages)); } catch { /* stockage bloqué */ }
       } catch (err) {
         console.warn("Cartes d'essai : copie de la borne utilisée.", err.message);
@@ -577,12 +577,10 @@ const Jeux = (() => {
   }
 
   /* ================= VOILE, SUMUP, CODE CAISSE, TÉLÉPHONE ================= */
-  const ACCES_MS = 24 * 3600 * 1000; /* comme HEURES_TELEPHONE côté serveur, vérifié par les tests */
   function tirerLeVoile(ensuite = null) {
     apresPaiement = ensuite;
-    /* Avant l'achat, l'échéance n'existe pas encore : on annonce celle d'un achat immédiat. La vraie ne peut être que plus tardive. */
-    const fin = Date.now() + ACCES_MS;
-    ecrire($("voile-telephone"), "Les {n} cartes sur votre téléphone jusqu'au {fin}, Audacieuses comprises", { n: reglages.surTelephone, fin: () => moment(fin) });
+    /* Avant l'achat, on annonce la durée vendue, donnée par le serveur ; l'heure de fin s'affiche après le paiement */
+    ecrire($("voile-telephone"), "Accès {h} h sur votre téléphone : les {n} cartes, Audacieuses comprises", { h: reglages.heuresAcces ?? 24, n: reglages.surTelephone });
     arreterChrono();
     document.querySelectorAll("[data-ecran]").forEach((e) => { e.inert = true; });
     $("voile").classList.remove("hidden");
@@ -802,13 +800,17 @@ const Jeux = (() => {
   function expirer() {
     jeton = telephone = null;
     cartes = reglages.cartes;
-    speakText("Votre partie est arrivée à son terme. L'équipe peut la rouvrir en caisse.");
+    speakText("Votre partie est terminée sur la borne. Si vous l'avez emportée, elle continue sur votre téléphone.");
     montrer("menu");
   }
 
+  function dessinerTransfert(toile) {
+    if (!telephone) return false;
+    QR.dessiner(toile, adresse(telephone), { niveau: "Q" });
+    return true;
+  }
   function ouvrirTelephone() {
-    if (!telephone) return;
-    QR.dessiner($("tel-qr"), adresse(telephone), { niveau: "Q" });
+    if (!dessinerTransfert($("tel-qr"))) return;
     ecrire($("tel-texte"), "Scannez : les {n} cartes vous suivent jusqu'au {fin}, Audacieuses comprises.", { n: reglages.surTelephone, fin: moment(Grimoire.echeance(telephone)) });
     $("tel-dialog").showModal();
   }
@@ -842,6 +844,11 @@ const Jeux = (() => {
   return {
     get deverrouille() { return illimite(); },
     get enReglement() { return paiement !== null; },
+    dessinerTransfert,
+    actualiser() {
+      aJour = false;
+      charger();
+    },
     ouvrir(ouvert) {
       $("porte-jeux").classList.toggle("hidden", ouvert);
       $("jeux").classList.toggle("hidden", !ouvert);
