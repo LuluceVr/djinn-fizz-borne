@@ -31,17 +31,19 @@
       <button type="button" class="btn" id="btn-quitter">Se déconnecter</button>
     </header>
 
-    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier », le code caisse, le lecteur Solo et l'onglet des jeux agissent sur la vraie boutique.</p>
+    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier », le code caisse, le lecteur Solo et les onglets des jeux et des visuels agissent sur la vraie boutique.</p>
 
     <div class="onglets" role="tablist" aria-label="Administration">
       <button type="button" role="tab" id="tab-reglages" aria-controls="onglet-reglages" aria-selected="true">Réglages</button>
       <button type="button" role="tab" id="tab-catalogue" aria-controls="onglet-catalogue" aria-selected="false">Jeux, cartes et formules</button>
+      <button type="button" role="tab" id="tab-visuels" aria-controls="onglet-visuels" aria-selected="false">Visuels</button>
     </div>
 
     <div class="corps" id="onglet-reglages" role="tabpanel" aria-labelledby="tab-reglages">
       <nav aria-label="Rubriques">
         <a href="#boutique">Boutique</a>
         <a href="#accueil">Mots d'accueil</a>
+        <a href="#apparence">Apparence</a>
         <a href="#dictee">Dictée au micro</a>
         <a href="#jeux">Jeux et paiement</a>
         <a href="#discretion">Discrétion</a>
@@ -77,6 +79,13 @@
             <p class="erreur" data-erreur="accueils" role="alert"></p>
           </section>
 
+          <section id="apparence">
+            <h2>Apparence</h2>
+            <p class="intro">Le style des transitions se change aussi sur la borne, par l'icône aux curseurs en haut à droite, avec le code caisse.</p>
+            <div class="champ"><label for="transition_ecrans">Transitions des écrans et des cartes</label><select id="transition_ecrans"><option value="celeste">Fondu céleste</option><option value="glissement">Glissement doux</option><option value="grimoire">Ouverture grimoire</option><option value="aucune">Aucune</option></select><small>« Aucune » est le plus léger pour la tablette.</small></div>
+            <label class="bascule"><input id="coffret_anime" type="checkbox" /><span><b>Ouverture animée des coffrets</b><small>À couper si la tablette ralentit.</small></span></label>
+          </section>
+
           <section id="dictee">
             <h2>Dictée au micro</h2>
             <p class="intro">Après une dictée, le Djinn affiche ce qu'il a compris. Le client peut toujours toucher «&nbsp;Corriger&nbsp;» ou le champ pour arrêter l'envoi.</p>
@@ -90,7 +99,6 @@
             <label class="bascule ligne"><input id="qr_sumup_actif" type="checkbox" /><span><b>Paiement par QR code SumUp</b><small>Le client règle sur son propre téléphone.</small></span></label>
             <label class="bascule"><input id="tpe_solo_actif" type="checkbox" /><span><b>Lecteur physique SumUp Solo</b><small>Le montant s'affiche sur le lecteur posé près de la borne.</small><small id="solo-etat"></small></span></label>
             <label class="bascule"><input id="code_caisse_actif" type="checkbox" /><span><b>Paiement auprès de l'équipe</b><small>Code caisse sur la borne et téléphone de l'équipe.</small></span></label>
-            <label class="bascule"><input id="coffret_anime" type="checkbox" /><span><b>Ouverture animée des coffrets</b><small>À couper si la tablette ralentit.</small></span></label>
           </section>
 
           <section id="discretion">
@@ -149,6 +157,15 @@
         <ol class="lignes cartes" id="liste-cartes"></ol></section>
     </div>
 
+    <div class="catalogue hidden" id="onglet-visuels" role="tabpanel" aria-labelledby="tab-visuels">
+      <p class="avis"><strong>Chaque enregistrement agit tout de suite sur la vraie boutique.</strong> Un nouveau visuel commence masqué. N'envoyez que des images dont vous avez les droits&nbsp;: JPEG, PNG ou WebP, sans animation.</p>
+      <p class="erreur" id="visuels-erreur" role="alert"></p>
+      <p id="visuels-etat" class="confirme" role="status"></p>
+      <section><div class="tete"><h2>Coffrets</h2><button type="button" class="btn" data-nouveau="coffret">Nouveau coffret</button></div><p class="intro">L'image de la boîte, au format 7:12. Le coffret se choisit ensuite dans la fiche de chaque jeu.</p><ol class="lignes visuels" id="liste-coffret"></ol></section>
+      <section><div class="tete"><h2>Costumes du Djinn</h2><button type="button" class="btn" data-nouveau="costume">Nouveau costume</button></div><p class="intro">Un costume de saison passe avant un costume permanent. Sans costume visible, le personnage garde ses images d'origine.</p><ol class="lignes visuels" id="liste-costume"></ol></section>
+      <section><div class="tete"><h2>Affiches du Studio Photo</h2><button type="button" class="btn" data-nouveau="affiche">Nouvelle affiche</button></div><p class="intro">Dans l'ordre du Studio. Les affiches livrées avec la borne se masquent, sans se supprimer.</p><ol class="lignes visuels" id="liste-affiche"></ol></section>
+    </div>
+
     <footer id="pied-reglages">
       <p id="etat" role="status"></p>
       <button type="button" class="btn discret hidden" id="btn-abandonner">Abandonner le brouillon</button>
@@ -172,6 +189,7 @@
         <aside class="apercu" id="apercu">
           <div class="langues" role="group" aria-label="Langue de l'aperçu" id="apercu-langues"></div>
           <div class="carte-place"><div class="recto" id="apercu-carte"></div></div>
+          <div class="apercu-visuel" id="apercu-visuel"></div>
           <p class="apercu-prix" id="apercu-prix"></p>
         </aside>
       </div>
@@ -185,6 +203,7 @@
   <script src="/admin-apercu.js"></script>
   <script src="/carte.js"></script>
   <script src="/admin.js"></script>
+  <script src="/admin-image.js"></script>
   <script src="/admin-catalogue.js"></script>
 </body>
 </html>

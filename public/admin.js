@@ -13,7 +13,7 @@ const Administration = (() => {
     voyant: ["Horoscope", "voyant"]
   };
   const NOMS = { accueils: "Mots d'accueil" };
-  document.querySelectorAll("#reglages .champ, #reglages .bascule").forEach((c) => { NOMS[c.querySelector("input").id] = c.querySelector("label, b").textContent; });
+  document.querySelectorAll("#reglages .champ, #reglages .bascule").forEach((c) => { NOMS[c.querySelector("input, select").id] = c.querySelector("label, b").textContent; });
   const SIMPLES = Object.keys(NOMS).filter((nom) => nom !== "accueils");
 
   let jeton = null;
@@ -39,11 +39,13 @@ const Administration = (() => {
     montrer("connexion");
   }
 
-  /* { error, erreurs } en cas de refus, { ferme } si la session est terminée, sinon la réponse */
+  /* « corps » : un objet, envoyé en JSON, ou une image, envoyée telle quelle.
+     { error, erreurs } en cas de refus, { ferme } si la session est terminée, sinon la réponse */
   async function requete(route, corps, methode = corps ? "PUT" : "GET") {
     let res;
+    const image = corps instanceof Blob;
     try {
-      res = await fetch(route, { method: methode, headers: { ...corps && { "Content-Type": "application/json" }, Authorization: `Bearer ${jeton}` }, body: corps && JSON.stringify(corps) });
+      res = await fetch(route, { method: methode, headers: { ...corps && { "Content-Type": image ? corps.type : "application/json" }, Authorization: `Bearer ${jeton}` }, body: image ? corps : corps && JSON.stringify(corps) });
     } catch {
       return { error: "Connexion impossible. Vérifiez le réseau, puis réessayez." };
     }
@@ -99,14 +101,15 @@ const Administration = (() => {
 
   /* ================= ONGLETS ================= */
   const suites = []; /* à refaire à chaque connexion */
+  const ONGLETS = ["reglages", "catalogue", "visuels"];
   function ouvrirOnglet(nom) {
-    for (const o of ["reglages", "catalogue"]) {
+    for (const o of ONGLETS) {
       $(`tab-${o}`).setAttribute("aria-selected", String(o === nom));
       $(`onglet-${o}`).classList.toggle("hidden", o !== nom);
     }
     $("pied-reglages").classList.toggle("hidden", nom !== "reglages");
   }
-  ["reglages", "catalogue"].forEach((nom) => $(`tab-${nom}`).addEventListener("click", () => ouvrirOnglet(nom)));
+  ONGLETS.forEach((nom) => $(`tab-${nom}`).addEventListener("click", () => ouvrirOnglet(nom)));
   $("vers-formules").addEventListener("click", () => { ouvrirOnglet("catalogue"); $("cat-formules").scrollIntoView(); });
 
   /* ================= COÛT DES CRÉDITS IA ================= */

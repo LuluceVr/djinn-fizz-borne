@@ -1,15 +1,28 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { boutique } from "../lib/cartes.mjs";
+import { affiches } from "../lib/catalogue.mjs";
 import { demander } from "../lib/segmind.mjs";
+import { lire } from "../lib/visuels.mjs";
 
 const IMAGE = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
 
 const refus = (statut, error) => Response.json({ error }, { status: statut });
 
-/* Une affiche de la boutique est désignée par son seul nom de fichier ; toute autre adresse est refusée. */
+/* Une affiche de la boutique est désignée par son seul nom de fichier, ou par son adresse si elle est visible dans /admin ;
+   toute autre adresse est refusée. */
 async function lireAffiche(cible) {
   const [, importee] = IMAGE.exec(cible) || [];
   if (importee) return importee;
+  if (cible.startsWith("/visuels/affiche/")) {
+    try {
+      const { medias } = await boutique();
+      return affiches(medias).some((a) => a.src === cible) ? (await lire(cible.slice("/visuels/".length)))?.toString("base64") : null;
+    } catch (err) {
+      console.error("Affiche de la boutique illisible :", err.message);
+      return null;
+    }
+  }
   const nom = /^affiches\/([^/\\]+\.(?:jpe?g|png|webp))$/i.exec(cible)?.[1];
   if (!nom) return null;
   try {

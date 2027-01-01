@@ -27,9 +27,9 @@ export async function supabase(chemin, { delai = 4000, ...options } = {}) {
   return res.json();
 }
 
-async function table(nom, colonnes = "*") {
+async function table(nom, colonnes = "*", vide = false) {
   const lignes = await supabase(`${nom}?select=${colonnes}&order=id`);
-  if (!lignes.length) throw new Error(`Supabase, table ${nom} : vide ou inaccessible`);
+  if (!lignes.length && !vide) throw new Error(`Supabase, table ${nom} : vide ou inaccessible`);
   return lignes;
 }
 
@@ -38,8 +38,8 @@ async function lire() {
   try {
     /* Les réglages d'abord : une carte modifiée pendant la lecture porte alors une version plus récente, et sera relue */
     const [reglages] = await table("config_djinn");
-    const [cartes, guides, jeux, formules, taux] = await Promise.all([table("cartes_jeux"), table("guides_experts", "id,titre,theme,contenu"), table("jeux"), table("formules"), table("taux_tva")]);
-    memoire = { donnees: { cartes, reglages, guides, jeux, formules, taux }, jusque: maintenant + FRAICHEUR_MS, verifie: maintenant };
+    const [cartes, guides, jeux, formules, taux, medias] = await Promise.all([table("cartes_jeux"), table("guides_experts", "id,titre,theme,contenu"), table("jeux"), table("formules"), table("taux_tva"), table("medias", "*", true)]);
+    memoire = { donnees: { cartes, reglages, guides, jeux, formules, taux, medias }, jusque: maintenant + FRAICHEUR_MS, verifie: maintenant };
     await copie().setJSON("derniere", memoire.donnees).catch((err) => console.warn("Copie de secours non enregistrée :", err.message));
   } catch (err) {
     const donnees = memoire?.donnees || await copie().get("derniere", { type: "json" }).catch(() => null);
@@ -63,8 +63,9 @@ async function aJour() {
 export async function boutique() {
   await (lecture ||= aJour().then((bon) => bon || lire()).finally(() => { lecture = null; }));
   const { donnees } = memoire;
-  /* Une copie de secours d'avant l'étape 3 n'a ni jeux ni formules : ceux d'origine les remplacent */
-  return { jeux: JEUX, formules: FORMULES, taux: TAUX, ...donnees, reglages: enVigueur(donnees.reglages) };
+  /* Une copie de secours d'avant l'étape 3 n'a ni jeux ni formules : ceux d'origine les remplacent. Sans « medias » (avant
+     l'étape 4), la borne garde ses visuels d'origine. */
+  return { jeux: JEUX, formules: FORMULES, taux: TAUX, medias: [], ...donnees, reglages: enVigueur(donnees.reglages) };
 }
 
 /* Après un enregistrement dans /admin : la prochaine lecture repart de Supabase */

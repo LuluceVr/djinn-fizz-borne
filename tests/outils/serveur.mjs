@@ -1,4 +1,4 @@
-/* Faux Supabase (réglages, cartes, jeux, formules, TVA) et vrai stockage Netlify Blobs, en local. */
+/* Faux Supabase (réglages, cartes, jeux, formules, TVA, visuels et leur espace de stockage) et vrai stockage Netlify Blobs, en local. */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,16 +13,29 @@ export async function stockage() {
 }
 
 /* Une ligne modifiée change de révision, et le numéro de version des réglages avance, comme avec les déclencheurs de la base. */
-export function fauxSupabase({ cartes, guides = [{ id: 1, titre: "", theme: "", contenu: "" }], reglages, jeux = JEUX, formules = FORMULES, taux = TAUX, produits = [] }) {
+export function fauxSupabase({ cartes, guides = [{ id: 1, titre: "", theme: "", contenu: "" }], reglages, jeux = JEUX, formules = FORMULES, taux = TAUX, medias = [], produits = [] }) {
   const base = {
     ligne: { id: 1, version: 1, modifie_le: "2027-01-01T00:00:00Z", brouillon: null, ...reglages }, appels: [], panne: false,
-    tables: structuredClone({ cartes_jeux: cartes, guides_experts: guides, jeux, formules, taux_tva: taux })
+    tables: structuredClone({ cartes_jeux: cartes, guides_experts: guides, jeux, formules, taux_tva: taux, medias }),
+    fichiers: new Map() /* espace « visuels » : nom → { octets, type, depuis } */
   };
-  base.repondre = (url, { method = "GET", body } = {}) => {
+  const espace = (chemin, { method = "GET", body, headers }) => {
+    const nom = chemin.replace(/^(?:authenticated\/|list\/)?visuels\/?/, "");
+    if (method === "POST" && chemin.startsWith("list/")) {
+      const { prefix } = JSON.parse(body);
+      return Response.json([...base.fichiers].filter(([n]) => n.startsWith(`${prefix}/`)).map(([n, f]) => ({ name: n.slice(prefix.length + 1), created_at: f.depuis })));
+    }
+    if (method === "POST") { base.fichiers.set(nom, { octets: Buffer.from(body), type: headers["Content-Type"], depuis: new Date().toISOString() }); return Response.json({ Key: `visuels/${nom}` }); }
+    if (method === "DELETE") { JSON.parse(body).prefixes.forEach((n) => base.fichiers.delete(n)); return Response.json([]); }
+    const fichier = base.fichiers.get(nom);
+    return fichier ? new Response(fichier.octets, { headers: { "Content-Type": fichier.type } }) : Response.json({ statusCode: "404" }, { status: 400 });
+  };
+  base.repondre = (url, { method = "GET", body, headers } = {}) => {
     const { pathname, searchParams } = new URL(url);
     const nom = pathname.split("/").pop();
     base.appels.push(`${method} ${nom}`);
     if (base.panne) return new Response("", { status: 500 });
+    if (pathname.startsWith("/storage/v1/object/")) return espace(pathname.slice("/storage/v1/object/".length), { method, body, headers });
     if (nom === "djinn_chercher_produits") return Response.json(typeof produits === "function" ? produits(JSON.parse(body)) : produits);
     const lignes = base.tables[nom], recu = body && JSON.parse(body);
     if (lignes) {
@@ -36,6 +49,7 @@ export function fauxSupabase({ cartes, guides = [{ id: 1, titre: "", theme: "", 
       const filtre = (champ) => searchParams.get(champ)?.replace("eq.", "");
       const i = lignes.findIndex((l) => String(l.id) === filtre("id") && (!filtre("revision") || String(l.revision ?? 1) === filtre("revision")));
       if (i < 0) return Response.json([]);
+      if (method === "DELETE") return Response.json(lignes.splice(i, 1));
       lignes[i] = { ...lignes[i], ...recu, revision: (lignes[i].revision ?? 1) + 1 };
       return Response.json([lignes[i]]);
     }

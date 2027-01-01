@@ -125,13 +125,43 @@ export function montant(formule, catalogue) {
   return ttc;
 }
 
+/* ================= VISUELS ================= */
+/* « medias » : coffrets, costumes et affiches. Une image envoyée a un nom tiré au sort par le serveur (visuels.mjs) ; une
+   affiche livrée avec la borne est désignée par son fichier. */
+export const POSES = ["ferme", "ouvert", "reflexion", "clindoeil", "emerveille"];
+const POSES_OBLIGATOIRES = ["ferme", "ouvert"]; /* la bouche du Djinn qui parle */
+export const USAGES = ["coffret", "costume", "affiche"];
+const CLE = /^(coffret|costume|affiche)\/[0-9a-f]{32}\.webp$/;
+export const LIVREE = /^affiches\/[\w-]+\.(?:jpe?g|png|webp)$/i;
+export const cleValide = (cle, usage = null) => typeof cle === "string" && CLE.test(cle) && (!usage || cle.startsWith(`${usage}/`));
+const adresse = (cle) => (LIVREE.test(cle) ? cle : `/visuels/${cle}`);
+const rangs = (a, b) => a.ordre - b.ordre || a.id - b.id;
+
+export const affiches = (medias) => medias.filter((m) => m.usage === "affiche" && m.actif).sort(rangs).map((m) => ({ title: m.titre, src: adresse(m.fichiers.image) }));
+function coffretDe(jeu, medias) {
+  const m = medias.find((x) => x.id === jeu.coffret_id && x.usage === "coffret" && x.actif);
+  return m ? { image: adresse(m.fichiers.image), avecTitre: m.avec_titre === true } : null;
+}
+
+/* « mois-jour » à l'heure de la boutique */
+const jourDeParis = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", month: "2-digit", day: "2-digit" }).formatToParts(date).filter((p) => p.type !== "literal").map((p) => p.value).join("-");
+const enSaison = ({ debut, fin }, jour) => !debut || (debut <= fin ? jour >= debut && jour <= fin : jour >= debut || jour <= fin); /* Noël passe le Nouvel An */
+/* Un costume de saison passe avant un costume permanent ; à égalité, le premier de la liste. Sans costume : images d'origine. */
+export function costumesDuJour(medias, date = new Date()) {
+  const jour = jourDeParis(date), portes = {};
+  for (const m of medias.filter((x) => x.usage === "costume" && x.actif && enSaison(x, jour)).sort((a, b) => Boolean(b.debut) - Boolean(a.debut) || rangs(a, b))) {
+    portes[m.personnage] ||= Object.fromEntries(POSES.map((pose) => [pose, adresse(m.fichiers[pose] || m.fichiers.ferme)]));
+  }
+  return portes;
+}
+
 /* ================= CE QUE LA BORNE REÇOIT ================= */
 const langues = (ligne, champs) => Object.fromEntries(["fr", ...LANGUES].map((l) => [l, Object.fromEntries(champs.map((champ) => {
   const traduit = l === "fr" ? null : ligne[`${champ}_${l}`];
   return [champ, traduit?.length ? traduit : ligne[champ]];
 }))]));
-export const publierJeu = (j) => ({
-  id: j.id, mecanique: j.mecanique, icone: j.icone, joueurs: [j.joueurs_min, j.joueurs_max], paquet: j.paquet, niveaux: j.niveaux, gratuit: j.gratuit === true,
+export const publierJeu = (j, medias = []) => ({
+  id: j.id, mecanique: j.mecanique, icone: j.icone, joueurs: [j.joueurs_min, j.joueurs_max], paquet: j.paquet, niveaux: j.niveaux, gratuit: j.gratuit === true, coffret: coffretDe(j, medias),
   reglages: Object.fromEntries(Object.keys(MECANIQUES[j.mecanique].options).map((nom) => [nom, option(j, nom)])),
   textes: langues(j, ["titre", "accroche", "regles"])
 });
@@ -158,6 +188,12 @@ const plusieurs = (permis, message) => (v) => {
   const choix = Array.isArray(v) ? permis.filter((p) => v.includes(p)) : [];
   return choix.length ? choix : erreur(message);
 };
+const JOURS_DU_MOIS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const jourDeSaison = (v) => {
+  if (!v) return null;
+  const [, mois, jour] = /^(\d\d)-(\d\d)$/.exec(v) || [];
+  return Number(jour) >= 1 && Number(jour) <= (JOURS_DU_MOIS[mois - 1] || 0) ? v : erreur("Ce jour n'existe pas.");
+};
 /* La règle doit tenir sur une carte 7:12, sans barre de défilement */
 const REGLES_MAX = 4, REGLE_MAX = 110;
 const regles = (vide) => (v) => {
@@ -177,7 +213,8 @@ const TABLES = {
       accroche: texte(90), accroche_en: texte(90), accroche_es: texte(90),
       regles: regles(false), regles_en: regles(true), regles_es: regles(true),
       mecanique: parmi(Object.keys(MECANIQUES)), icone: parmi(ICONES), joueurs_min: entier(2, 8), joueurs_max: entier(2, 8),
-      paquet: texte(40, { vide: false }), niveaux: plusieurs(NIVEAUX, "Cochez au moins un niveau."), gratuit: oui, actif: oui, reglages: (v) => Object(v)
+      paquet: texte(40, { vide: false }), niveaux: plusieurs(NIVEAUX, "Cochez au moins un niveau."), gratuit: oui, actif: oui, reglages: (v) => Object(v),
+      coffret_id: (v, { medias }) => (v === undefined || v === null ? null : medias.some((m) => m.id === v && m.usage === "coffret") ? v : erreur("Ce coffret n'existe plus."))
     },
     apres(v, erreurs) {
       if (v.joueurs_max < v.joueurs_min) erreurs.joueurs_max = "Le maximum est plus petit que le minimum.";
@@ -231,9 +268,33 @@ const TABLES = {
       if (v.niveau === "Audacieux") v.telephone_seul = true;
       if (v.public_cible === "groupe") v.jouable_groupe = true;
     }
+  },
+  medias: {
+    champs: {
+      usage: parmi(USAGES), titre: texte(60, { vide: false }), fichiers: (v) => Object(v), personnage: (v) => v || null,
+      debut: jourDeSaison, fin: jourDeSaison, avec_titre: (v) => oui(v ?? false), actif: oui
+    },
+    apres(v, erreurs, { medias }, id) {
+      const ancien = medias.find((m) => m.id === id);
+      if (!v.usage) return;
+      if (ancien && ancien.usage !== v.usage) erreurs.usage = "Un visuel garde son usage.";
+      const costume = v.usage === "costume", attendus = costume ? POSES : ["image"], recus = v.fichiers, nets = {};
+      for (const nom of attendus) {
+        const cle = recus[nom];
+        if (!cle) { if (!costume || POSES_OBLIGATOIRES.includes(nom)) erreurs[`fichier_${nom}`] = "Il manque cette image."; continue; }
+        /* Un fichier livré avec la borne ne se choisit pas : il reste seulement sur sa propre ligne */
+        if (cleValide(cle, v.usage) || (ancien?.fichiers[nom] === cle && LIVREE.test(cle))) nets[nom] = cle;
+        else erreurs[`fichier_${nom}`] = "Image inconnue. Envoyez-la de nouveau.";
+      }
+      v.fichiers = nets;
+      if (!costume) v.personnage = v.debut = v.fin = null;
+      else if (!["animateur", "professeur", "voyant"].includes(v.personnage)) erreurs.personnage = "Choisissez un personnage.";
+      if (Boolean(v.debut) !== Boolean(v.fin)) erreurs.fin = "Indiquez le début et la fin de la saison.";
+      if (v.usage !== "coffret") v.avec_titre = false;
+    }
   }
 };
-export const NOMS_TABLES = { jeux: "jeux", formules: "formules", taux: "taux_tva", cartes: "cartes_jeux" };
+export const NOMS_TABLES = { jeux: "jeux", formules: "formules", taux: "taux_tva", cartes: "cartes_jeux", medias: "medias" };
 
 /* { valeurs, erreurs } : tous les champs sont attendus, les inconnus sont ignorés */
 export function controlerLigne(table, recus, catalogue, id = null) {

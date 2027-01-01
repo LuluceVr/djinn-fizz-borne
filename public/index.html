@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-transition="celeste">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="borne.css" />
   <link rel="stylesheet" href="carte.css" />
   <link rel="stylesheet" href="jeux.css" />
+  <link rel="stylesheet" href="transitions.css" />
 </head>
 <body>
   <!-- Dégradés et icônes communs, 48 × 48, appelés par <use> -->
@@ -19,6 +20,7 @@
       <linearGradient id="fond-rose" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9db0" /><stop offset="1" stop-color="#c93f6b" /></linearGradient>
     </defs>
     <symbol id="ico-voix-oui" viewBox="0 0 48 48"><path class="rose" d="M5 21a3 3 0 0 1 3-3h5.500l9.700-7.900A1.700 1.700 0 0 1 26 11.400v25.200a1.700 1.700 0 0 1-2.800 1.300L13.500 30H8a3 3 0 0 1-3-3Z"/><path d="M32 18.500a7.800 7.800 0 0 1 0 11M37.500 12.500a16.300 16.300 0 0 1 0 23"/></symbol>
+    <symbol id="ico-curseurs" viewBox="0 0 48 48"><path d="M6 13h17M35 13h7M6 35h7M25 35h17"/><circle class="rose" cx="29" cy="13" r="6"/><circle class="rose" cx="19" cy="35" r="6"/></symbol>
     <symbol id="ico-voix-non" viewBox="0 0 48 48"><path class="voile" d="M5 21a3 3 0 0 1 3-3h5.500l9.700-7.900A1.700 1.700 0 0 1 26 11.400v25.200a1.700 1.700 0 0 1-2.800 1.300L13.500 30H8a3 3 0 0 1-3-3Z"/><path stroke="#ff8fa8" d="m33 18.800 10.400 10.400M43.400 18.800 33 29.200"/></symbol>
     <symbol id="ico-client" viewBox="0 0 48 48"><circle class="rose" cx="17.500" cy="14" r="7.500"/><path class="voile" d="M4 41c0-8.300 5.600-13.500 13.500-13.500S31 32.700 31 41Z"/><path d="M32 20h12M38.500 14l6 6-6 6"/></symbol>
     <symbol id="ico-retour" viewBox="0 0 48 48"><path d="M41 24H8M20 11.500 7.500 24 20 36.500"/></symbol>
@@ -87,6 +89,7 @@
         </div>
         <div class="header-actions">
           <button type="button" class="outil" id="btn-voice" role="switch" aria-checked="false" aria-label="Voix du Djinn"><svg aria-hidden="true"><use href="#ico-voix-non"/></svg><span>Voix : non</span></button>
+          <button type="button" class="outil" id="btn-reglages" aria-label="Réglages de la borne"><svg aria-hidden="true"><use href="#ico-curseurs"/></svg></button>
           <button type="button" class="outil" id="btn-next-client"><svg aria-hidden="true"><use href="#ico-client"/></svg><span>Client suivant</span></button>
         </div>
       </header>
@@ -392,6 +395,13 @@
     <p class="muted" id="caisse-message" role="status"></p>
     <div class="pave" id="pave"></div>
     <div class="controls-row"><button type="button" class="btn" id="caisse-fermer">Annuler</button><button type="button" class="btn btn-primary" id="caisse-valider" disabled>Valider</button></div>
+  </dialog>
+
+  <dialog id="reglages-dialog" aria-labelledby="reglages-titre">
+    <h2 id="reglages-titre">Style des transitions</h2>
+    <div class="styles" id="styles" role="group" aria-label="Style des transitions"></div>
+    <p class="muted" id="reglages-etat" role="status"></p>
+    <button type="button" class="btn btn-primary" id="reglages-fermer">Fermer</button>
   </dialog>
 
   <dialog id="pay-dialog" aria-labelledby="pay-titre">
