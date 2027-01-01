@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0d0a1a">
+  <title>Djinn Fizz · Système graphique des cartes</title>
+  <style>
+    :root {
+      --night: #0d0a1a;
+      --indigo: #16102b;
+      --indigo-light: #211739;
+      --gold: #d4af37;
+      --gold-light: #f3d98b;
+      --gold-pale: #fff0bc;
+      --gold-dark: #8a5a14;
+      --cream: #f8efdc;
+      --muted: #bfb3cf;
+      --line: rgba(212, 175, 55, 0.28);
+      --panel: rgba(22, 16, 43, 0.88);
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { color-scheme: dark; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--cream);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 12% 4%, rgba(75, 48, 120, 0.34), transparent 34rem),
+        radial-gradient(circle at 88% 38%, rgba(212, 175, 55, 0.07), transparent 30rem),
+        linear-gradient(145deg, var(--night), var(--indigo) 52%, #0a0815);
+    }
+    button, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--gold-light);
+      outline-offset: 4px;
+    }
+    .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .ambient {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.24;
+    }
+    .shell { position: relative; width: min(1440px, 100%); margin: 0 auto; padding: 30px clamp(18px, 4vw, 64px) 42px; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 58px;
+      height: 58px;
+      flex: 0 0 auto;
+      border: 1px solid var(--gold);
+      border-radius: 50%;
+      color: var(--gold-light);
+      font: 700 1.25rem/1 var(--serif);
+      letter-spacing: 0.08em;
+      box-shadow: inset 0 0 0 5px var(--night), inset 0 0 0 6px rgba(212, 175, 55, 0.45), 0 0 28px rgba(212, 175, 55, 0.12);
+    }
+    .eyebrow { margin: 0 0 5px; color: var(--gold-light); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 4px; font: 400 clamp(1.65rem, 3vw, 2.45rem)/1.1 var(--serif); letter-spacing: 0.04em; }
+    .subtitle { margin: 0; color: var(--muted); font: italic 0.95rem/1.5 var(--serif); }
+    .edition { color: var(--muted); font-size: 0.72rem; letter-spacing: 0.14em; text-align: right; text-transform: uppercase; }
+
+    .tabs { display: flex; gap: 8px; margin: 24px 0 30px; overflow-x: auto; padding: 4px; scrollbar-width: thin; }
+    .tab-button, .button {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(13, 10, 26, 0.62);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 180ms ease, color 180ms ease, background 180ms ease, transform 180ms ease;
+    }
+    .tab-button { flex: 0 0 auto; padding: 11px 18px; font-size: 0.82rem; }
+    .tab-button:hover, .button:hover { border-color: var(--gold); color: var(--gold-pale); transform: translateY(-1px); }
+    .tab-button[aria-selected="true"] { border-color: var(--gold); background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.06)); color: var(--gold-pale); }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 16px; font-size: 0.8rem; }
+    .button.primary { border-color: var(--gold); background: linear-gradient(135deg, #f3d98b, #d4af37 55%, #a87924); color: #1a1120; font-weight: 800; box-shadow: 0 8px 26px rgba(212, 175, 55, 0.16); }
+    .button.primary:hover { color: #0d0a1a; }
+    .button:disabled { cursor: not-allowed; opacity: 0.38; transform: none; }
+    .panel { display: none; animation: appear 300ms ease; }
+    .panel.active { display: block; }
+    @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .section-heading h2 { margin-bottom: 5px; color: var(--gold-pale); font: 400 clamp(1.45rem, 2.4vw, 2rem)/1.2 var(--serif); }
+    .section-heading p { max-width: 720px; margin-bottom: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.6; }
+    .count-chip { flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--gold-light); font-size: 0.72rem; white-space: nowrap; }
+
+    .studio-layout { display: grid; grid-template-columns: minmax(250px, 340px) minmax(420px, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+    .controls, .info-card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(33, 23, 57, 0.82), rgba(13, 10, 26, 0.78));
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    }
+    .controls { padding: 22px; }
+    .control-group { margin-bottom: 18px; }
+    .control-group > label, .control-label { display: block; margin-bottom: 8px; color: var(--gold-light); font-size: 0.67rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+    select {
+      width: 100%;
+      min-height: 43px;
+      padding: 9px 36px 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #100c20;
+      color: var(--cream);
+      cursor: pointer;
+    }
+    .segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .segment { min-height: 38px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.75rem; }
+    .segment.active { border-color: var(--gold); background: rgba(212, 175, 55, 0.13); color: var(--gold-pale); }
+    .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .button-row .button { flex: 1 1 auto; }
+    .card-position { margin: 16px 0 0; color: var(--muted); font: italic 0.82rem/1.5 var(--serif); text-align: center; }
+
+    .card-preview { position: relative; display: grid; justify-items: center; gap: 18px; min-width: 0; }
+    .card-scene { perspective: 1600px; padding: 18px; }
+    .game-card {
+      --level: #f3d98b;
+      --level-deep: #b78a2e;
+      --level-glow: rgba(243, 217, 139, 0.24);
+      position: relative;
+      width: min(370px, 78vw);
+      aspect-ratio: 5 / 7;
+      cursor: pointer;
+      filter: drop-shadow(0 26px 28px rgba(0, 0, 0, 0.46)) drop-shadow(0 0 22px var(--level-glow));
+    }
+    .game-card.level-tendre { --level: #f3d98b; --level-deep: #b78a2e; --level-glow: rgba(243, 217, 139, 0.22); }
+    .game-card.level-complice { --level: #e7b85b; --level-deep: #a85d24; --level-glow: rgba(231, 184, 91, 0.28); }
+    .game-card.level-audacieux { --level: #ffd47a; --level-deep: #c56d2d; --level-glow: rgba(255, 164, 77, 0.34); }
+    .card-inner { position: absolute; inset: 0; transform: rotateY(180deg); transform-style: preserve-3d; transition: transform 700ms cubic-bezier(0.2, 0.75, 0.25, 1); }
+    .game-card.show-back .card-inner { transform: rotateY(0deg); }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border: 1px solid var(--level);
+      border-radius: 22px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background:
+        radial-gradient(circle at 50% 34%, rgba(81, 54, 119, 0.52), transparent 45%),
+        linear-gradient(155deg, #1d1433, var(--indigo) 48%, #0d0a1a);
+      box-shadow: inset 0 0 0 7px #100b20, inset 0 0 0 8px rgba(212, 175, 55, 0.5), inset 0 0 50px rgba(0, 0, 0, 0.42);
+    }
+    .card-face::before { content: ""; position: absolute; inset: 15px; border: 1px solid rgba(212, 175, 55, 0.48); border: 1px solid color-mix(in srgb, var(--level) 48%, transparent); border-radius: 13px; pointer-events: none; }
+    .card-face::after { content: ""; position: absolute; inset: 21px; border: 1px solid rgba(243, 217, 139, 0.12); border-radius: 9px; pointer-events: none; }
+    .card-front { transform: rotateY(180deg); }
+    .card-back { --level: var(--gold-light); }
+    .card-frame { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--level); pointer-events: none; }
+    .corner { position: absolute; width: 68px; height: 68px; color: var(--level); opacity: 0.82; }
+    .corner.tl { top: 20px; left: 20px; }
+    .corner.tr { top: 20px; right: 20px; transform: rotate(90deg); }
+    .corner.br { right: 20px; bottom: 20px; transform: rotate(180deg); }
+    .corner.bl { bottom: 20px; left: 20px; transform: rotate(270deg); }
+    .card-content { position: absolute; inset: 34px 30px 28px; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .card-topline { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; }
+    .level-badge, .type-badge, .chrono {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 28px;
+      border: 1px solid rgba(212, 175, 55, 0.58);
+      border: 1px solid color-mix(in srgb, var(--level) 58%, transparent);
+      border-radius: 999px;
+      background: rgba(13, 10, 26, 0.74);
+      color: var(--level);
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .level-badge { padding: 5px 10px; }
+    .level-badge svg { width: 15px; height: 15px; }
+    .type-badge { padding: 5px 10px; color: var(--cream); }
+    .level-watermark { position: absolute; top: 64px; right: 26px; width: 80px; height: 80px; color: var(--level); opacity: 0.12; transform: rotate(12deg); }
+    .sense-medallion { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-top: 20px; flex: 0 0 auto; border: 1px solid var(--level); border-radius: 50%; color: var(--level); background: radial-gradient(circle, rgba(212, 175, 55, 0.13), rgba(13, 10, 26, 0.4) 68%); box-shadow: inset 0 0 0 5px #151027, inset 0 0 0 6px rgba(212, 175, 55, 0.32), 0 0 24px var(--level-glow); }
+    .sense-medallion::before, .sense-medallion::after { content: "✦"; position: absolute; top: 50%; color: var(--level); font-size: 0.65rem; transform: translateY(-50%); }
+    .sense-medallion::before { left: -17px; }
+    .sense-medallion::after { right: -17px; }
+    .sense-medallion svg { width: 54px; height: 54px; }
+    .sense-label { margin-top: 7px; color: var(--level); font-size: 0.6rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; }
+    .card-text { display: grid; place-items: center; flex: 1 1 auto; width: 100%; margin: 12px 0 10px; color: #fff8e9; font: 400 1.12rem/1.42 var(--serif); text-wrap: balance; }
+    .card-text.long { font-size: 1rem; line-height: 1.36; }
+    .card-text.xlong { font-size: 0.91rem; line-height: 1.32; }
+    .chrono { min-width: 74px; padding: 5px 11px; letter-spacing: 0.08em; }
+    .chrono svg { width: 14px; height: 14px; }
+    .chrono.is-free { color: var(--muted); border-color: var(--line); }
+    .suggestion { width: 100%; margin-top: 13px; padding-top: 11px; border-top: 1px solid rgba(212, 175, 55, 0.2); color: var(--muted); }
+    .suggestion-label { display: flex; align-items: center; justify-content: center; gap: 5px; margin-bottom: 4px; color: var(--gold); font-size: 0.54rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+    .suggestion-label svg { width: 12px; height: 12px; }
+    .suggestion-text { display: block; font: italic 0.7rem/1.3 var(--serif); }
+    .card-number { position: absolute; right: 28px; bottom: 15px; z-index: 3; color: rgba(243, 217, 139, 0.55); font-size: 0.52rem; letter-spacing: 0.12em; }
+
+    .back-content { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
+    .back-astrolabe { position: absolute; top: 50%; left: 50%; width: 88%; height: auto; color: var(--gold); opacity: 0.78; transform: translate(-50%, -50%); }
+    .back-medallion { position: absolute; top: 50%; left: 50%; width: 116px; height: 116px; padding: 5px; border: 1px solid var(--gold-light); border-radius: 50%; background: #0d0a1a; box-shadow: 0 0 0 6px #151027, 0 0 0 7px rgba(212, 175, 55, 0.55), 0 0 34px rgba(212, 175, 55, 0.28); transform: translate(-50%, -50%); }
+    .back-medallion img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .back-title { position: absolute; top: 12%; color: var(--gold-pale); font: 400 1.2rem/1 var(--serif); letter-spacing: 0.18em; }
+    .back-subtitle { position: absolute; bottom: 12%; width: 80%; color: var(--gold-light); font: italic 0.86rem/1.5 var(--serif); text-align: center; }
+    .back-subtitle small { display: block; margin-top: 8px; color: var(--muted); font: 0.55rem/1.4 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; }
+    .back-stars { position: absolute; inset: 0; color: var(--gold-light); pointer-events: none; }
+    .back-stars span { position: absolute; font-size: 0.8rem; }
+    .back-stars span:nth-child(1) { top: 27%; left: 17%; }
+    .back-stars span:nth-child(2) { top: 24%; right: 18%; }
+    .back-stars span:nth-child(3) { top: 59%; left: 13%; }
+    .back-stars span:nth-child(4) { top: 61%; right: 14%; }
+    .preview-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+    .empty-state { max-width: 370px; padding: 40px 24px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted); font: italic 1rem/1.6 var(--serif); text-align: center; }
+
+    .variants { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-top: 34px; }
+    .info-card { padding: 22px; }
+    .info-card h3 { margin-bottom: 14px; color: var(--gold-light); font: 400 1.1rem/1.3 var(--serif); }
+    .level-list { display: grid; gap: 10px; }
+    .level-item { display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: center; padding: 11px; border: 1px solid rgba(212, 175, 55, 0.16); border-radius: 12px; background: rgba(13, 10, 26, 0.35); }
+    .level-item svg { width: 36px; height: 36px; color: var(--gold-light); }
+    .level-item strong { display: block; margin-bottom: 3px; color: var(--cream); font: 400 0.95rem/1.2 var(--serif); }
+    .level-item span { color: var(--muted); font-size: 0.7rem; line-height: 1.4; }
+    .sense-gallery { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .sense-button { display: grid; justify-items: center; gap: 7px; padding: 12px 5px; border: 1px solid rgba(212, 175, 55, 0.18); border-radius: 12px; background: rgba(13, 10, 26, 0.35); color: var(--gold-light); cursor: pointer; }
+    .sense-button:hover { border-color: var(--gold); background: rgba(212, 175, 55, 0.08); }
+    .sense-button svg { width: 34px; height: 34px; }
+    .sense-button span { color: var(--muted); font-size: 0.62rem; }
+
+    .wheel-layout, .seal-layout { display: grid; grid-template-columns: minmax(360px, 1.25fr) minmax(280px, 0.75fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+    .wheel-stage { display: grid; place-items: center; min-width: 0; }
+    #desireWheel { display: block; width: min(620px, 90%); height: auto; overflow: visible; filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.42)); }
+    #wheelRotor { transform-box: view-box; transform-origin: 300px 300px; will-change: transform; }
+    .wheel-result { min-height: 86px; margin: 18px 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 10, 26, 0.45); color: var(--gold-pale); font: 400 1.25rem/1.45 var(--serif); text-align: center; }
+    .wheel-result small { display: block; margin-bottom: 5px; color: var(--muted); font: 0.62rem/1.4 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; }
+    .legend { display: grid; gap: 10px; margin: 18px 0; }
+    .legend-row { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.78rem; }
+    .legend-dot { width: 10px; height: 10px; border: 1px solid var(--gold-light); border-radius: 50%; background: var(--dot); box-shadow: 0 0 12px var(--dot); }
+    .fine-print { color: var(--muted); font-size: 0.7rem; line-height: 1.6; }
+
+    .memory-stage { display: grid; place-items: center; padding: 30px; }
+    .memory-shot { position: relative; width: min(520px, 100%); aspect-ratio: 4 / 3; overflow: visible; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(circle at 50% 35%, #2b1d47, #0d0a1a 72%); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+    .memory-shot::before { content: ""; position: absolute; inset: 14px; border: 1px solid rgba(212, 175, 55, 0.18); border-radius: 10px; }
+    .memory-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(243, 217, 139, 0.38); font: 400 0.8rem/1 var(--serif); letter-spacing: 0.28em; }
+    .memory-seal { position: absolute; right: -24px; bottom: -28px; width: 190px; height: 190px; filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5)); }
+    #djinnSeal { display: block; width: 100%; height: 100%; }
+    .seal-preview-large { width: min(360px, 80vw); margin: 24px auto 0; }
+    .code-block { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid rgba(212, 175, 55, 0.18); border-radius: 12px; background: #0b0815; color: #e8ddc7; font: 0.75rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
+    .integration-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .integration-grid ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.8rem; line-height: 1.8; }
+    .integration-grid strong { color: var(--gold-light); }
+    .footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }
+
+    @media (max-width: 980px) {
+      .studio-layout, .wheel-layout, .seal-layout { grid-template-columns: 1fr; }
+      .controls { max-width: none; }
+      .card-preview { grid-row: 1; }
+      .variants, .integration-grid { grid-template-columns: 1fr; }
+      .wheel-stage { grid-row: 1; }
+    }
+    @media (max-width: 600px) {
+      .shell { padding: 20px 14px 30px; }
+      .masthead { align-items: flex-start; }
+      .edition { display: none; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .card-content { inset: 30px 24px 24px; }
+      .game-card { width: min(350px, 86vw); }
+      .card-text { font-size: 1rem; }
+      .card-text.long { font-size: 0.9rem; }
+      .card-text.xlong { font-size: 0.82rem; }
+      .sense-gallery { grid-template-columns: repeat(3, 1fr); }
+      .memory-seal { right: -8px; width: 140px; height: 140px; }
+      .footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="icon-star" viewBox="0 0 24 24">
+        <path d="M12 1.8 14.4 9.6 22.2 12 14.4 14.4 12 22.2 9.6 14.4 1.8 12 9.6 9.6Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="12" cy="12" r="2" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-bag" viewBox="0 0 24 24">
+        <path d="M5 8h14l-1 13H6L5 8Z M9 9V6a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="corner-filigrane" viewBox="0 0 100 100">
+        <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+          <path d="M4 96V4h92M12 88V12h76"/>
+          <path d="M12 46V12h34M12 12c24 0 38 12 38 34M12 12c0 24 12 38 34 38"/>
+          <path d="M22 22c18 2 28 12 30 30-18-2-28-12-30-30Z"/>
+          <path d="M46 12c0 12 6 20 18 24M12 46c12 0 20 6 24 18"/>
+          <path d="M72 12c-8 4-12 10-12 20 10-2 16-8 18-18M12 72c4-8 10-12 20-12-2 10-8 16-18 18"/>
+        </g>
+        <circle cx="12" cy="12" r="3" fill="currentColor"/>
+        <path d="m52 52 2.2 5.8L60 60l-5.8 2.2L52 68l-2.2-5.8L44 60l5.8-2.2Z" fill="none" stroke="currentColor" stroke-width="1"/>
+      </symbol>
+      <symbol id="level-tendre" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="m32 5 4 12 12 4-12 4-4 12-4-12-12-4 12-4Z"/>
+          <path d="m14 36 2.5 7.5L24 46l-7.5 2.5L14 56l-2.5-7.5L4 46l7.5-2.5Z"/>
+          <path d="m49 34 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+        </g>
+        <circle cx="32" cy="21" r="2.5" fill="currentColor"/>
+      </symbol>
+      <symbol id="level-complice" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M39 7a22 22 0 1 0 17 35A25 25 0 0 1 39 7Z"/>
+          <path d="m17 10 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+          <path d="m48 43 1.8 5.2L55 50l-5.2 1.8L48 57l-1.8-5.2L41 50l5.2-1.8Z"/>
+        </g>
+      </symbol>
+      <symbol id="level-audacieux" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="M36 4 15 35h15l-3 25 22-33H34Z"/>
+          <path d="m10 8 2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM53 42l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+        </g>
+      </symbol>
+      <symbol id="sense-toucher" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 34V15a4 4 0 0 1 8 0v14-18a4 4 0 0 1 8 0v18-15a4 4 0 0 1 8 0v17-11a4 4 0 0 1 8 0v20c0 12-7 19-18 19h-2c-7 0-11-3-15-8L8 36a4.5 4.5 0 0 1 7-5l5 5"/>
+          <path d="M28 29v7M36 29v7M44 31v6"/>
+        </g>
+      </symbol>
+      <symbol id="sense-ouie" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M39 45c-3 0-4-2-4-5 0-5 7-6 7-13 0-8-5-13-13-13S16 19 16 27"/>
+          <path d="M25 27c0-5 3-8 7-8s7 3 7 7c0 7-7 7-7 13"/>
+          <path d="M45 20c3 4 3 9 0 13M50 15c5 7 5 15 0 22M54 10c7 9 7 20 0 29"/>
+        </g>
+      </symbol>
+      <symbol id="sense-vue" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 32s10-16 28-16 28 16 28 16-10 16-28 16S4 32 4 32Z"/>
+          <circle cx="32" cy="32" r="9"/>
+          <circle cx="32" cy="32" r="3" fill="currentColor"/>
+          <path d="M32 8V3M12 14l-4-4M52 14l4-4"/>
+        </g>
+      </symbol>
+      <symbol id="sense-odorat" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M29 7c0 13-2 23-8 31-4 6 0 12 7 12 3 0 5-1 7-3M37 47c3 2 6 2 9 0M24 50c-3 2-6 2-9 0"/>
+          <path d="M43 15c5 3 7 7 7 12M48 8c7 4 10 10 10 17M43 29c3 2 4 5 4 8"/>
+        </g>
+      </symbol>
+      <symbol id="sense-gout" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 32c8-1 13-8 18-8 3 0 5 2 8 2s5-2 8-2c5 0 10 7 18 8-7 13-15 20-26 20S13 45 6 32Z"/>
+          <path d="M6 32c12 4 40 4 52 0M32 26v6"/>
+          <path d="M49 7c0 4-5 7-5 10a5 5 0 0 0 10 0c0-3-5-6-5-10Z"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <svg class="ambient" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="#d4af37" stroke-width="0.7">
+      <circle cx="170" cy="170" r="130"/><circle cx="170" cy="170" r="104"/><circle cx="170" cy="170" r="72"/>
+      <path d="M170 20v300M20 170h300M64 64l212 212M276 64 64 276"/>
+      <circle cx="1270" cy="690" r="180"/><circle cx="1270" cy="690" r="142"/><circle cx="1270" cy="690" r="98"/>
+      <path d="M1270 480v420M1060 690h420M1122 542l296 296M1418 542l-296 296"/>
+      <path d="M0 780C240 700 360 860 600 780s420-40 840 30M0 810c240-80 360 80 600 0s420-40 840 30" opacity="0.45"/>
+    </g>
+    <g fill="#f3d98b">
+      <circle cx="170" cy="40" r="2"/><circle cx="300" cy="170" r="2"/><circle cx="1270" cy="510" r="2"/><circle cx="1090" cy="690" r="2"/>
+      <circle cx="1040" cy="130" r="1.5"/><circle cx="1320" cy="250" r="1.5"/><circle cx="720" cy="90" r="1.5"/><circle cx="820" cy="780" r="1.5"/>
+    </g>
+  </svg>
+
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">DF</div>
+        <div>
+          <p class="eyebrow">Grimoire céleste · collection privée</p>
+          <h1>Djinn Fizz</h1>
+          <p class="subtitle">Le système graphique des cartes et du plateau</p>
+        </div>
+      </div>
+      <div class="edition">Direction artistique<br>Édition 01 · 90 cartes</div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Éléments graphiques">
+      <button class="tab-button" id="tab-cartes" role="tab" aria-selected="true" aria-controls="panel-cartes" data-tab="cartes">Cartes recto &amp; verso</button>
+      <button class="tab-button" id="tab-roue" role="tab" aria-selected="false" aria-controls="panel-roue" data-tab="roue">Roue des Désirs</button>
+      <button class="tab-button" id="tab-sceau" role="tab" aria-selected="false" aria-controls="panel-sceau" data-tab="sceau">Sceau FaceSwap</button>
+      <button class="tab-button" id="tab-integration" role="tab" aria-selected="false" aria-controls="panel-integration" data-tab="integration">Intégration</button>
+    </nav>
+
+    <section class="panel active" id="panel-cartes" role="tabpanel" aria-labelledby="tab-cartes">
+      <div class="section-heading">
+        <div>
+          <h2>Le grimoire des 90 cartes</h2>
+          <p>Un gabarit unique, trois intensités graphiques et cinq médaillons sensoriels. Sélectionnez une carte puis cliquez dessus pour révéler son verso.</p>
+        </div>
+        <span class="count-chip" id="resultCount">90 cartes</span>
+      </div>
+
+      <div class="studio-layout">
+        <aside class="controls" aria-label="Filtres des cartes">
+          <div class="control-group">
+            <span class="control-label">Niveau</span>
+            <div class="segmented" id="levelFilters">
+              <button class="segment active" data-level="Tous">Tous</button>
+              <button class="segment" data-level="Tendre">Tendre</button>
+              <button class="segment" data-level="Complice">Complice</button>
+              <button class="segment" data-level="Audacieux">Audacieux</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label for="typeFilter">Type de carte</label>
+            <select id="typeFilter">
+              <option value="Tous">Actions et Vérités</option>
+              <option value="Verite">Vérité</option>
+              <option value="Action">Action</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="senseFilter">Sens ou zone</label>
+            <select id="senseFilter">
+              <option value="Tous">Tous les sens</option>
+              <option value="Toucher">Toucher</option>
+              <option value="Ouie">Ouïe</option>
+              <option value="Vue">Vue</option>
+              <option value="Odorat">Odorat</option>
+              <option value="Gout">Goût</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="cardPicker">Carte</label>
+            <select id="cardPicker"></select>
+          </div>
+          <div class="button-row">
+            <button class="button" id="prevCard" type="button">Précédente</button>
+            <button class="button" id="randomCard" type="button">Hasard</button>
+            <button class="button" id="nextCard" type="button">Suivante</button>
+          </div>
+          <p class="card-position" id="cardPosition" aria-live="polite"></p>
+        </aside>
+
+        <div class="card-preview">
+          <div class="card-scene">
+            <article class="game-card level-tendre" id="gameCard" tabindex="0" role="button" aria-label="Retourner la carte" aria-pressed="false" data-card-id="1">
+              <div class="card-inner">
+                <section class="card-face card-back" aria-label="Dos de la carte">
+                  <svg class="back-astrolabe" viewBox="0 0 300 300" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                    <g fill="none" stroke="currentColor" stroke-width="1">
+                      <circle cx="150" cy="150" r="132"/><circle cx="150" cy="150" r="119"/><circle cx="150" cy="150" r="91"/><circle cx="150" cy="150" r="76"/>
+                      <circle cx="150" cy="150" r="45" stroke-dasharray="2 5"/>
+                      <path d="M150 10v280M10 150h280M51 51l198 198M249 51 51 249"/>
+                      <path d="M150 18 156 36 150 32 144 36ZM282 150l-18 6 4-6-4-6ZM150 282l-6-18 6 4 6-4ZM18 150l18-6-4 6 4 6Z" fill="currentColor"/>
+                      <path d="M150 59 169 131 241 150 169 169 150 241 131 169 59 150 131 131Z" stroke-width="0.8"/>
+                      <circle cx="150" cy="150" r="105" stroke-dasharray="1 8" stroke-width="2"/>
+                    </g>
+                    <g fill="currentColor">
+                      <circle cx="150" cy="31" r="2"/><circle cx="269" cy="150" r="2"/><circle cx="150" cy="269" r="2"/><circle cx="31" cy="150" r="2"/>
+                      <circle cx="66" cy="66" r="1.5"/><circle cx="234" cy="66" r="1.5"/><circle cx="234" cy="234" r="1.5"/><circle cx="66" cy="234" r="1.5"/>
+                    </g>
+                  </svg>
+                  <div class="back-title">DJINN FIZZ</div>
+                  <div class="back-medallion"><img id="backPortrait" alt="Emblème du Djinn"></div>
+                  <div class="back-stars" aria-hidden="true"><span>✦</span><span>✧</span><span>✧</span><span>✦</span></div>
+                  <div class="back-subtitle">Le grimoire des désirs<small>Astre · Sens · Complicité</small></div>
+                  <svg class="corner tl" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner tr" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner br" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner bl" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                </section>
+
+                <section class="card-face card-front" aria-label="Face de la carte">
+                  <svg class="corner tl" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner tr" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner br" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="corner bl" aria-hidden="true"><use href="#corner-filigrane"/></svg>
+                  <svg class="level-watermark" aria-hidden="true"><use id="levelWatermarkUse" href="#level-tendre"/></svg>
+                  <div class="card-content">
+                    <div class="card-topline">
+                      <span class="level-badge"><svg aria-hidden="true"><use id="levelIconUse" href="#level-tendre"/></svg><span id="cardLevel">Tendre</span></span>
+                      <span class="type-badge" id="cardType">Vérité</span>
+                    </div>
+                    <div class="sense-medallion"><svg aria-hidden="true"><use id="senseUse" href="#sense-ouie"/></svg></div>
+                    <span class="sense-label" id="senseLabel">Ouïe</span>
+                    <p class="card-text" id="cardText"></p>
+                    <span class="chrono" id="chrono"><svg aria-hidden="true"><use href="#icon-clock"/></svg><span id="chronoValue">Libre</span></span>
+                    <footer class="suggestion">
+                      <span class="suggestion-label"><svg aria-hidden="true"><use href="#icon-bag"/></svg>Suggestion boutique</span>
+                      <span class="suggestion-text" id="suggestionText"></span>
+                    </footer>
+                  </div>
+                  <span class="card-number" id="cardNumber">N° 01 / 90</span>
+                </section>
+              </div>
+            </article>
+          </div>
+          <div class="empty-state" id="emptyState" hidden>Aucune carte ne correspond à cette combinaison. Élargissez les filtres pour retrouver le grimoire.</div>
+          <div class="preview-actions">
+            <button class="button primary" id="flipCard" type="button" aria-pressed="false">Voir le dos</button>
+            <button class="button" id="resetFilters" type="button">Réinitialiser</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="variants">
+        <section class="info-card">
+          <h3>Trois intensités, une même famille</h3>
+          <div class="level-list">
+            <div class="level-item"><svg aria-hidden="true"><use href="#level-tendre"/></svg><div><strong>🌸 Tendre</strong><span>Or doux, étoiles fines et respirations contemplatives.</span></div></div>
+            <div class="level-item"><svg aria-hidden="true"><use href="#level-complice"/></svg><div><strong>🔥 Complice</strong><span>Or ambré, croissants de lune et chaleur croissante.</span></div></div>
+            <div class="level-item"><svg aria-hidden="true"><use href="#level-audacieux"/></svg><div><strong>⚡ Audacieux</strong><span>Or flamboyant, éclairs célestes et contraste soutenu.</span></div></div>
+          </div>
+        </section>
+        <section class="info-card">
+          <h3>Les cinq médaillons des sens</h3>
+          <div class="sense-gallery" id="senseGallery"></div>
+          <p class="fine-print" style="margin:14px 0 0">Chaque pictogramme est un SVG vectoriel. Il reste net à toutes les tailles et hérite de la couleur dorée du niveau.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-roue" role="tabpanel" aria-labelledby="tab-roue" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>La Roue des Désirs</h2>
+          <p>Trois secteurs égaux, une gravure d’astrolabe et une aiguille dorée. La rotation ci-dessous est une démonstration visuelle du plateau.</p>
+        </div>
+        <span class="count-chip">SVG vectoriel</span>
+      </div>
+      <div class="wheel-layout">
+        <div class="wheel-stage">
+          <svg id="desireWheel" viewBox="0 0 600 600" role="img" aria-labelledby="wheelTitle wheelDesc" xmlns="http://www.w3.org/2000/svg">
+            <title id="wheelTitle">Roue des Désirs Djinn Fizz</title>
+            <desc id="wheelDesc">Roue dorée divisée en trois secteurs Tendre, Complice et Audacieux.</desc>
+            <defs>
+              <radialGradient id="wheelHub" cx="38%" cy="30%" r="75%">
+                <stop offset="0" stop-color="#fff0bc"/><stop offset="0.38" stop-color="#d4af37"/><stop offset="0.78" stop-color="#8a5a14"/><stop offset="1" stop-color="#f3d98b"/>
+              </radialGradient>
+              <linearGradient id="wheelGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f3d98b"/><stop offset="0.5" stop-color="#d4af37"/><stop offset="1" stop-color="#8a5a14"/>
+              </linearGradient>
+            </defs>
+            <circle cx="300" cy="300" r="272" fill="#0d0a1a" stroke="url(#wheelGold)" stroke-width="2"/>
+            <circle cx="300" cy="300" r="258" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="2 7" opacity="0.65"/>
+            <g id="wheelRotor">
+              <path d="M300 300 L300 80 A220 220 0 0 1 490.526 410 Z" fill="#2b2142" stroke="#f3d98b" stroke-width="2"/>
+              <path d="M300 300 L490.526 410 A220 220 0 0 1 109.474 410 Z" fill="#3a243d" stroke="#e7b85b" stroke-width="2"/>
+              <path d="M300 300 L109.474 410 A220 220 0 0 1 300 80 Z" fill="#412538" stroke="#ffd47a" stroke-width="2"/>
+              <circle cx="300" cy="300" r="220" fill="none" stroke="#f3d98b" stroke-width="3"/>
+              <circle cx="300" cy="300" r="202" fill="none" stroke="#d4af37" stroke-width="1" opacity="0.65"/>
+              <circle cx="300" cy="300" r="176" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="3 7" opacity="0.55"/>
+              <g id="wheelTicks" stroke="#f3d98b" opacity="0.8"></g>
+              <g font-family="Georgia, serif" text-anchor="middle">
+                <g transform="translate(421 230)">
+                  <path d="M0-62 4-52 14-48 4-44 0-34-4-44-14-48-4-52Z" fill="none" stroke="#f3d98b" stroke-width="1.4"/>
+                  <text y="4" fill="#fff0bc" font-size="25" letter-spacing="2">TENDRE</text>
+                  <text y="28" fill="#bfb3cf" font-size="12" font-style="italic">douceur &amp; étoiles</text>
+                </g>
+                <g transform="translate(300 440)">
+                  <path d="M8-72a22 22 0 1 0 14 38A25 25 0 0 1 8-72Z" fill="none" stroke="#e7b85b" stroke-width="1.5"/>
+                  <text y="4" fill="#fff0bc" font-size="25" letter-spacing="2">COMPLICE</text>
+                  <text y="28" fill="#bfb3cf" font-size="12" font-style="italic">audace &amp; lune</text>
+                </g>
+                <g transform="translate(179 230)">
+                  <path d="M5-72-14-42h14l-3 24 22-34H5Z" fill="none" stroke="#ffd47a" stroke-width="1.5" stroke-linejoin="round"/>
+                  <text y="4" fill="#fff0bc" font-size="23" letter-spacing="1">AUDACIEUX</text>
+                  <text y="28" fill="#bfb3cf" font-size="12" font-style="italic">feu &amp; éclairs</text>
+                </g>
+              </g>
+              <g fill="#f3d98b">
+                <circle cx="300" cy="98" r="3"/><circle cx="475" cy="401" r="3"/><circle cx="125" cy="401" r="3"/>
+                <circle cx="300" cy="502" r="2"/><circle cx="98" cy="300" r="2"/><circle cx="502" cy="300" r="2"/>
+              </g>
+            </g>
+            <path d="M300 28 278 72h44Z" fill="url(#wheelHub)" stroke="#fff0bc" stroke-width="1.5"/>
+            <circle cx="300" cy="300" r="66" fill="url(#wheelHub)" stroke="#fff0bc" stroke-width="2"/>
+            <circle cx="300" cy="300" r="55" fill="#16102b" stroke="#8a5a14" stroke-width="2"/>
+            <circle cx="300" cy="300" r="47" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="2 4"/>
+            <text x="300" y="313" fill="#f3d98b" font-family="Georgia, serif" font-size="38" text-anchor="middle" letter-spacing="3">DF</text>
+            <path d="m300 238 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#f3d98b"/>
+          </svg>
+        </div>
+        <aside class="info-card">
+          <p class="eyebrow">Le destin est sur le plateau</p>
+          <h3>Faire tourner l’astrolabe</h3>
+          <div class="wheel-result" id="wheelResult" aria-live="polite"><small>Résultat de la démonstration</small>Prêt à révéler un désir</div>
+          <button class="button primary" id="spinWheel" type="button" style="width:100%">Faire tourner la roue</button>
+          <div class="legend">
+            <div class="legend-row"><span class="legend-dot" style="--dot:#8f79b8"></span>Tendre · 30 cartes</div>
+            <div class="legend-row"><span class="legend-dot" style="--dot:#c98552"></span>Complice · 30 cartes</div>
+            <div class="legend-row"><span class="legend-dot" style="--dot:#e49a62"></span>Audacieux · 30 cartes</div>
+          </div>
+          <button class="button" id="downloadWheel" type="button" style="width:100%">Télécharger la roue en SVG</button>
+          <p class="fine-print" style="margin:16px 0 0">Pour la production, le résultat du tirage doit être fourni ou validé côté serveur. Cette version illustre uniquement le mouvement et le rendu.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-sceau" role="tabpanel" aria-labelledby="tab-sceau" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Le cachet « Djinn Fizz »</h2>
+          <p>Un sceau doré à apposer sur les photos souvenirs du Studio FaceSwap. Le portrait central reprend l’emblème du Djinn et le contour reste lisible en petit format.</p>
+        </div>
+        <span class="count-chip">Fond transparent</span>
+      </div>
+      <div class="seal-layout">
+        <div class="memory-stage">
+          <div class="memory-shot">
+            <div class="memory-placeholder">PHOTO SOUVENIR</div>
+            <svg class="memory-seal" viewBox="0 0 400 400" role="img" aria-label="Aperçu du sceau Djinn Fizz sur une photo" xmlns="http://www.w3.org/2000/svg">
+              <use href="#sealArtwork"/>
+            </svg>
+          </div>
+        </div>
+        <aside class="info-card">
+          <p class="eyebrow">Studio des souvenirs</p>
+          <h3>Un sceau, trois usages</h3>
+          <ul class="fine-print" style="padding-left:18px;line-height:1.9">
+            <li>Surimpression en bas à droite des photos.</li>
+            <li>Édition digitale et QR de partage.</li>
+            <li>Version vectorielle pour impression haute définition.</li>
+          </ul>
+          <button class="button primary" id="downloadSeal" type="button" style="width:100%;margin-top:12px">Télécharger le sceau en SVG</button>
+          <pre class="code-block"><code>.photo-souvenir { position: relative; }
+.photo-souvenir .sceau-djinn {
+  position: absolute;
+  right: 4%;
+  bottom: 5%;
+  width: 22%;
+  height: auto;
+}</code></pre>
+        </aside>
+      </div>
+      <div class="seal-preview-large">
+        <svg id="djinnSeal" viewBox="0 0 400 400" role="img" aria-labelledby="sealTitle sealDesc" xmlns="http://www.w3.org/2000/svg">
+          <title id="sealTitle">Sceau doré Djinn Fizz</title>
+          <desc id="sealDesc">Sceau circulaire doré avec le portrait du Djinn et la mention Studio des Souvenirs.</desc>
+          <defs>
+            <radialGradient id="sealGold" cx="35%" cy="28%" r="78%">
+              <stop offset="0" stop-color="#fff3c4"/><stop offset="0.28" stop-color="#f3d98b"/><stop offset="0.58" stop-color="#d4af37"/><stop offset="0.82" stop-color="#8a5a14"/><stop offset="1" stop-color="#e7c65d"/>
+            </radialGradient>
+            <linearGradient id="sealRing" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff0bc"/><stop offset="0.45" stop-color="#d4af37"/><stop offset="1" stop-color="#7a4a12"/>
+            </linearGradient>
+            <clipPath id="sealPortraitClip"><circle cx="200" cy="200" r="76"/></clipPath>
+            <path id="sealTopPath" d="M68 200A132 132 0 0 1 332 200"/>
+            <path id="sealBottomPath" d="M82 200A118 118 0 0 0 318 200"/>
+            <filter id="sealShadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000000" flood-opacity="0.45"/>
+            </filter>
+            <g id="sealArtwork">
+              <circle cx="200" cy="200" r="178" fill="url(#sealGold)" stroke="#fff0bc" stroke-width="2" filter="url(#sealShadow)"/>
+              <circle cx="200" cy="200" r="165" fill="none" stroke="#6f4311" stroke-width="2" opacity="0.75"/>
+              <circle cx="200" cy="200" r="154" fill="none" stroke="#fff0bc" stroke-width="1" stroke-dasharray="2 5" opacity="0.8"/>
+              <circle cx="200" cy="200" r="108" fill="#16102b" stroke="url(#sealRing)" stroke-width="5"/>
+              <circle cx="200" cy="200" r="96" fill="none" stroke="#d4af37" stroke-width="1"/>
+              <g id="sealTicks" stroke="#6f4311" opacity="0.72"></g>
+              <g fill="#5c360d" font-family="Georgia, serif" font-weight="700" text-anchor="middle">
+                <text font-size="25" letter-spacing="5"><textPath href="#sealTopPath" startOffset="50%">DJINN FIZZ</textPath></text>
+                <text font-size="13" letter-spacing="3"><textPath href="#sealBottomPath" startOffset="50%">STUDIO · SOUVENIRS</textPath></text>
+              </g>
+              <image id="sealPortrait" x="124" y="124" width="152" height="152" preserveAspectRatio="xMidYMid slice" clip-path="url(#sealPortraitClip)"/>
+              <circle cx="200" cy="200" r="78" fill="none" stroke="#f3d98b" stroke-width="3"/>
+              <circle cx="200" cy="200" r="85" fill="none" stroke="#6f4311" stroke-width="1" stroke-dasharray="2 4"/>
+              <g fill="#fff0bc" stroke="#6f4311" stroke-width="0.8">
+                <path d="m200 101 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z"/>
+                <path d="m200 271 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>
+                <path d="m101 200 4-8 8-4-8-4-4-8-4 8-8 4 8 4Z"/>
+                <path d="m299 200 4 8 8 4-8 4-4 8-4-8-8-4 8-4Z"/>
+              </g>
+            </g>
+          </defs>
+          <use href="#sealArtwork"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Prêt à intégrer</h2>
+          <p>Le fichier est autonome : HTML, CSS, SVG, JavaScript, données des 90 cartes et portrait optimisé sont embarqués. Aucun appel réseau n’est nécessaire pour cet aperçu.</p>
+        </div>
+        <span class="count-chip">Hors ligne</span>
+      </div>
+      <div class="integration-grid">
+        <section class="info-card">
+          <h3>Contrat visuel</h3>
+          <ul>
+            <li><strong>Palette :</strong> <code>#0d0a1a</code>, <code>#16102b</code>, <code>#d4af37</code>, <code>#f3d98b</code>.</li>
+            <li><strong>Cartes :</strong> classes <code>.game-card</code>, <code>.level-tendre</code>, <code>.level-complice</code>, <code>.level-audacieux</code>.</li>
+            <li><strong>Sens :</strong> symboles <code>#sense-toucher</code>, <code>#sense-ouie</code>, <code>#sense-vue</code>, <code>#sense-odorat</code>, <code>#sense-gout</code>.</li>
+            <li><strong>Plateau :</strong> <code>#desireWheel</code> et <code>#djinnSeal</code>, exportables en SVG.</li>
+          </ul>
+          <button class="button" id="downloadJson" type="button" style="margin-top:16px">Télécharger les 90 cartes en JSON</button>
+        </section>
+        <section class="info-card">
+          <h3>Point d’entrée JavaScript</h3>
+          <p class="fine-print">L’objet global expose les données validées et le moteur de rendu du recto.</p>
+          <pre class="code-block"><code>window.DjinnFizz.cards
+window.DjinnFizz.niveaux
+window.DjinnFizz.sens
+window.DjinnFizz.renderCard(carte)
+window.DjinnFizz.spinWheel()</code></pre>
+        </section>
+        <section class="info-card">
+          <h3>Correspondance des données</h3>
+          <pre class="code-block"><code>id                → numéro et sélection
+niveau            → cadre et ornements
+type              → badge Vérité ou Action
+sens_ou_zone      → médaillon SVG
+texte             → contenu du recto
+duree_sec         → badge chrono, 0 = Libre
+suggestion_boutique → encart discret</code></pre>
+        </section>
+        <section class="info-card">
+          <h3>Limites de cette maquette</h3>
+          <p class="fine-print">Cette livraison couvre uniquement la direction artistique et les composants visuels. Elle ne gère ni les comptes joueurs, ni le paiement, ni le verrouillage des cartes Audacieux, ni la validation serveur du tirage. Ces éléments restent à connecter par l’équipe technique.</p>
+        </section>
+      </div>
+    </section>
+
+    <footer class="footer"><span>Djinn Fizz · Astrolabe &amp; grimoire</span><span>Designed &amp; powered by A²i</span></footer>
+  </main>
+
+  <script>
+    const CARTES = [{"id":1,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel est le tout premier détail physique ou regard qui vous a attiré chez votre partenaire lors de votre rencontre ?","duree_sec":0,"suggestion_boutique":"Jeu de cartes de conversation intime"},{"id":2,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Vue","texte":"Quelle tenue ou couleur portée par votre partenaire vous fait immédiatement craquer ?","duree_sec":0,"suggestion_boutique":"Nuisette en satin ou lingerie fine"},{"id":3,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle est la zone la plus insoupçonnée de votre corps où vous adorez recevoir des caresses ?","duree_sec":0,"suggestion_boutique":"Plumeau doux en duvet"},{"id":4,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Odorat","texte":"Quel parfum, odeur de peau ou ambiance olfactive éveille le plus votre sensualité ?","duree_sec":0,"suggestion_boutique":"Bougie de massage parfumée ou encens doux"},{"id":5,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Gout","texte":"Si notre couple était un dessert ou un cocktail gourmand, quels en seraient les deux ingrédients principaux ?","duree_sec":0,"suggestion_boutique":"Huile de massage comestible fraise ou vanille"},{"id":6,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel mot doux ou compliment chuchoté à l'oreille vous fait fondre à coup sûr ?","duree_sec":0,"suggestion_boutique":"Jeu de défis romantiques pour couple"},{"id":7,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Vue","texte":"Quel est le plus beau souvenir d'une soirée ou d'un moment complice passé ensemble ?","duree_sec":0,"suggestion_boutique":"Coffret ambiance romantique bougies et pétales"},{"id":8,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Toucher","texte":"Préférez-vous un massage lent et enveloppant des épaules ou des caresses légères du bout des doigts ?","duree_sec":0,"suggestion_boutique":"Huile de massage tiède hydratante"},{"id":9,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Ouie","texte":"Quelle chanson vous donne instantanément envie de danser collé-serré avec votre partenaire ?","duree_sec":0,"suggestion_boutique":"Bougie d'ambiance sensorielle"},{"id":10,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Vue","texte":"À quel moment de la journée trouvez-vous votre partenaire le ou la plus irrésistible ?","duree_sec":0,"suggestion_boutique":"Brume corporelle satinée"},{"id":11,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Toucher","texte":"Quel geste tendre du quotidien vous manque le plus quand vous êtes séparés ?","duree_sec":0,"suggestion_boutique":"Baume de massage fondant"},{"id":12,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Gout","texte":"Quel fruit ou gourmandise aimeriez-vous partager au lit lors d'un petit-déjeuner au ralenti ?","duree_sec":0,"suggestion_boutique":"Stylo corporel comestible au chocolat"},{"id":13,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Odorat","texte":"Quelle ambiance rêvée aimeriez-vous recréer ce soir dans la chambre en trois mots ?","duree_sec":0,"suggestion_boutique":"Sels de bain parfumés et bougie"},{"id":14,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel secret n'avez-vous encore jamais osé avouer sur ce qui vous émeut chez l'autre ?","duree_sec":0,"suggestion_boutique":"Cartes questions complices"},{"id":15,"niveau":"Tendre","type":"Verite","sens_ou_zone":"Vue","texte":"Si vous deviez organiser un rendez-vous surprise ce week-end, quel serait le thème de la soirée ?","duree_sec":0,"suggestion_boutique":"Coffret découverte sensorielle"},{"id":16,"niveau":"Tendre","type":"Action","sens_ou_zone":"Vue","texte":"Plongez votre regard dans celui de votre partenaire sans parler et sans rire pendant 30 secondes.","duree_sec":30,"suggestion_boutique":"Bougie d'ambiance tamisée"},{"id":17,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Massez délicatement les mains et les poignets de votre partenaire avec des mouvements circulaires lents.","duree_sec":45,"suggestion_boutique":"Huile de massage soyeuse"},{"id":18,"niveau":"Tendre","type":"Action","sens_ou_zone":"Ouie","texte":"Chuchotez à l'oreille de votre partenaire trois choses précises que vous admirez chez lui ou chez elle.","duree_sec":30,"suggestion_boutique":"Jeu de cartes gages tendres"},{"id":19,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Effleurez doucement la nuque, les tempes et le cuir chevelu de votre partenaire du bout des doigts.","duree_sec":45,"suggestion_boutique":"Plumeau caresse doux"},{"id":20,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Enlacez votre partenaire dans un câlin profond en synchronisant exactement votre respiration sur la sienne.","duree_sec":30,"suggestion_boutique":"Huile relaxante aux huiles essentielles"},{"id":21,"niveau":"Tendre","type":"Action","sens_ou_zone":"Gout","texte":"Déposez un baiser lent et prolongé sur les lèvres de votre partenaire pendant au moins 15 secondes.","duree_sec":20,"suggestion_boutique":"Baume à lèvres gourmand embrassable"},{"id":22,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Tracez lentement le contour du visage et des lèvres de votre partenaire uniquement avec le bout de votre index.","duree_sec":30,"suggestion_boutique":"Pinceau de caresse satiné"},{"id":23,"niveau":"Tendre","type":"Action","sens_ou_zone":"Ouie","texte":"Décrivez à voix basse, comme dans un film romantique, la soirée idéale que vous aimeriez lui offrir.","duree_sec":30,"suggestion_boutique":"Coffret soirée romantique"},{"id":24,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Embrassez délicatement l'intérieur du poignet puis le creux de la main de votre partenaire.","duree_sec":20,"suggestion_boutique":"Brume parfumée comestible"},{"id":25,"niveau":"Tendre","type":"Action","sens_ou_zone":"Vue","texte":"Invitez votre partenaire à esquisser un slow improvisé de 30 secondes en le ou la tenant par la taille.","duree_sec":30,"suggestion_boutique":"Bougie parfumée d'ambiance"},{"id":26,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Posez votre front contre celui de votre partenaire, fermez les yeux et partagez un souhait pour votre couple.","duree_sec":30,"suggestion_boutique":"Dés coquins romantiques"},{"id":27,"niveau":"Tendre","type":"Action","sens_ou_zone":"Ouie","texte":"Faites deviner à votre partenaire un souvenir heureux à deux en lui donnant uniquement trois indices sonores ou verbaux.","duree_sec":30,"suggestion_boutique":"Jeu de société couple"},{"id":28,"niveau":"Tendre","type":"Action","sens_ou_zone":"Toucher","texte":"Massez lentement le haut des épaules et la base du cou de votre partenaire pour dénouer toutes les tensions.","duree_sec":45,"suggestion_boutique":"Bougie de massage tiède"},{"id":29,"niveau":"Tendre","type":"Action","sens_ou_zone":"Gout","texte":"Soufflez un baiser sur la joue de votre partenaire et déposez-en un vrai juste au coin de ses lèvres.","duree_sec":20,"suggestion_boutique":"Gourmandises aphrodisiaques"},{"id":30,"niveau":"Tendre","type":"Action","sens_ou_zone":"Vue","texte":"Tenez les deux mains de votre partenaire et faites-lui votre plus beau compliment sans détourner les yeux.","duree_sec":30,"suggestion_boutique":"Kit ambiance pétales et bougies"},{"id":31,"niveau":"Complice","type":"Verite","sens_ou_zone":"Vue","texte":"Quelle partie du corps de votre partenaire aimeriez-vous explorer beaucoup plus longtemps ce soir ?","duree_sec":0,"suggestion_boutique":"Huile de massage chauffante"},{"id":32,"niveau":"Complice","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle caresse ou quel rythme fait monter votre excitation presque instantanément ?","duree_sec":0,"suggestion_boutique":"Gel stimulant sensoriel"},{"id":33,"niveau":"Complice","type":"Verite","sens_ou_zone":"Vue","texte":"Avez-vous déjà eu envie de faire l'amour dans un lieu insolite ou inattendu ? Lequel ?","duree_sec":0,"suggestion_boutique":"Œuf vibrant discret télécommandé"},{"id":34,"niveau":"Complice","type":"Verite","sens_ou_zone":"Ouie","texte":"Préférez-vous que l'on vous chuchote des mots crus ou des compliments sensuels pendant l'amour ?","duree_sec":0,"suggestion_boutique":"Jeu de cartes Action ou Vérité coquin"},{"id":35,"niveau":"Complice","type":"Verite","sens_ou_zone":"Toucher","texte":"Quel accessoire sensoriel (bandeau, plumeau, huile chauffante ou vibromasseur) vous intrigue le plus ?","duree_sec":0,"suggestion_boutique":"Coffret découverte 4 accessoires"},{"id":36,"niveau":"Complice","type":"Verite","sens_ou_zone":"Vue","texte":"Quelle pièce de lingerie ou quel détail vestimentaire vous fait perdre tout contrôle ?","duree_sec":0,"suggestion_boutique":"Ensemble lingerie ouverte ou harnais dentelle"},{"id":37,"niveau":"Complice","type":"Verite","sens_ou_zone":"Gout","texte":"Sur quelle zone du corps aimeriez-vous goûter une huile comestible parfumée ou un gel effet chaud ?","duree_sec":0,"suggestion_boutique":"Huile de massage comestible chauffante"},{"id":38,"niveau":"Complice","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel message coquin aimeriez-vous recevoir au milieu de votre journée de travail ?","duree_sec":0,"suggestion_boutique":"Vibromasseur connecté à distance"},{"id":39,"niveau":"Complice","type":"Verite","sens_ou_zone":"Toucher","texte":"Préférez-vous mener la danse pendant les préliminaires ou vous laisser guider les yeux bandés ?","duree_sec":0,"suggestion_boutique":"Bandeau occultant en satin"},{"id":40,"niveau":"Complice","type":"Verite","sens_ou_zone":"Vue","texte":"Quel scénario de jeu de rôle (deux inconnus à l'hôtel, massage privé, professeur) vous tenterait le plus ?","duree_sec":0,"suggestion_boutique":"Tenue jeu de rôle ou masque dentelle"},{"id":41,"niveau":"Complice","type":"Verite","sens_ou_zone":"Odorat","texte":"Quel parfum corporel ou huile parfumée vous donne immédiatement envie de vous rapprocher ?","duree_sec":0,"suggestion_boutique":"Parfum aux phéromones"},{"id":42,"niveau":"Complice","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle est votre zone érogène secrète que votre partenaire n'exploite pas encore assez ?","duree_sec":0,"suggestion_boutique":"Stimulateur doux de précision"},{"id":43,"niveau":"Complice","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel film ou quelle scène sensuelle vous a déjà donné des idées à tester à deux ?","duree_sec":0,"suggestion_boutique":"Livre ou jeu de défis érotiques"},{"id":44,"niveau":"Complice","type":"Verite","sens_ou_zone":"Vue","texte":"Aimez-vous faire l'amour dans la pénombre aux bougies ou en pleine lumière devant un miroir ?","duree_sec":0,"suggestion_boutique":"Bougie de massage sensuelle"},{"id":45,"niveau":"Complice","type":"Verite","sens_ou_zone":"Gout","texte":"Quel baiser vous fait le plus d'effet : dans le cou, derrière l'oreille ou sur le bas du ventre ?","duree_sec":0,"suggestion_boutique":"Gel intime effet frisson"},{"id":46,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Fermez les yeux pendant que votre partenaire trace lentement un mot ou un symbole sur la paume de votre main : à vous de le deviner pour remporter le point.","duree_sec":30,"suggestion_boutique":"Plumeau doux ou huile de massage parfumée"},{"id":47,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Soufflez un air chaud puis un air frais dans le creux du cou de votre partenaire pendant 20 secondes.","duree_sec":25,"suggestion_boutique":"Gel stimulant contraste chaud/froid"},{"id":48,"niveau":"Complice","type":"Action","sens_ou_zone":"Ouie","texte":"Murmurez à l'oreille de votre partenaire une promesse coquine précise que vous tiendrez ce soir.","duree_sec":20,"suggestion_boutique":"Dés coquins action et zone"},{"id":49,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Avec les yeux fermés, devinez à quel endroit précis votre partenaire pose deux doigts sur votre bras ou votre nuque.","duree_sec":30,"suggestion_boutique":"Masque en satin doux"},{"id":50,"niveau":"Complice","type":"Action","sens_ou_zone":"Gout","texte":"Embrassez lentement la ligne de la mâchoire jusqu'au lobe de l'oreille de votre partenaire sans utiliser vos mains.","duree_sec":30,"suggestion_boutique":"Baume corporel gourmand"},{"id":51,"niveau":"Complice","type":"Action","sens_ou_zone":"Vue","texte":"Mimez sans un mot l'ambiance ou la position dans laquelle vous aimeriez retrouver votre partenaire ce soir.","duree_sec":30,"suggestion_boutique":"Jeu de cartes positions"},{"id":52,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Guidez doucement la main de votre partenaire sur la zone de votre choix pour lui montrer le rythme idéal.","duree_sec":30,"suggestion_boutique":"Lubrifiant soyeux à base d'eau"},{"id":53,"niveau":"Complice","type":"Action","sens_ou_zone":"Ouie","texte":"Faites un compliment audacieux sur le corps de votre partenaire en le regardant droit dans les yeux.","duree_sec":20,"suggestion_boutique":"Lingerie suggestive"},{"id":54,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Massez lentement le bas du dos et les hanches de votre partenaire avec la paume des mains.","duree_sec":40,"suggestion_boutique":"Bougie de massage fondante"},{"id":55,"niveau":"Complice","type":"Action","sens_ou_zone":"Vue","texte":"Dévoilez un détail de votre peau (épaule, nuque, taille) avec un effeuillage lent et théâtral de 20 secondes.","duree_sec":25,"suggestion_boutique":"Body dentelle ou nuisette"},{"id":56,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Caressez l'avant-bras de votre partenaire uniquement avec le bout des ongles très légèrement pour provoquer des frissons.","duree_sec":30,"suggestion_boutique":"Plumeau chatouilleur"},{"id":57,"niveau":"Complice","type":"Action","sens_ou_zone":"Ouie","texte":"Choisissez un mot de passe secret que vous utiliserez ce soir pour lancer les hostilités dès votre retour.","duree_sec":20,"suggestion_boutique":"Coffret soirée complice"},{"id":58,"niveau":"Complice","type":"Action","sens_ou_zone":"Gout","texte":"Mordillez très délicatement le lobe de l'oreille de votre partenaire puis déposez-y un baiser chaud.","duree_sec":20,"suggestion_boutique":"Gel comestible parfum fruits rouges"},{"id":59,"niveau":"Complice","type":"Action","sens_ou_zone":"Toucher","texte":"Tenez les poignets de votre partenaire contre le dossier ou sa taille pendant 20 secondes tout en l'embrassant.","duree_sec":25,"suggestion_boutique":"Liens doux en satin"},{"id":60,"niveau":"Complice","type":"Action","sens_ou_zone":"Odorat","texte":"Approchez-vous du cou de votre partenaire, respirez son parfum de peau et décrivez ce qu'il vous inspire.","duree_sec":20,"suggestion_boutique":"Huile sèche parfumée sensuelle"},{"id":61,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel est le fantasme le plus audacieux que vous aimeriez réaliser à deux dans les prochains mois ?","duree_sec":0,"suggestion_boutique":"Coffret découverte BDSM doux"},{"id":62,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Toucher","texte":"Aimeriez-vous tester l'immobilisation douce (liens en satin ou menottes) ou garder le contrôle total ?","duree_sec":0,"suggestion_boutique":"Menottes doublées en velours ou cuir souple"},{"id":63,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Vue","texte":"Quelle est votre plus grande envie concernant les jeux à distance ou les accessoires discrets en sortie ?","duree_sec":0,"suggestion_boutique":"Culotte vibrante ou œuf télécommandé"},{"id":64,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle sensation intense vous attire le plus : vibrations puissantes, ondes de pression ou jeux chaud/froid ?","duree_sec":0,"suggestion_boutique":"Stimulateur double stimulation ou Wand"},{"id":65,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel ordre doux ou quelle consigne aimeriez-vous recevoir de votre partenaire pendant l'amour ?","duree_sec":0,"suggestion_boutique":"Collier et laisse légère en satin"},{"id":66,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Vue","texte":"Aimeriez-vous vous filmer ou vous regarder dans un grand miroir pendant vos ébats ?","duree_sec":0,"suggestion_boutique":"Lingerie ouverte sans entrejambe"},{"id":67,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle pratique n'avez-vous jamais essayée mais vous tente par curiosité (massage prostatique, double stimulation, verre tempéré) ?","duree_sec":0,"suggestion_boutique":"Accessoire ergonomique en verre ou silicone"},{"id":68,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Odorat","texte":"Avez-vous déjà testé une ambiance sensorielle intense (poppers doux, encens, privation de vue) pour lâcher prise ?","duree_sec":0,"suggestion_boutique":"Poppers doux Propyle ou Hexyle"},{"id":69,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Gout","texte":"Où aimeriez-vous que votre partenaire passe ses lèvres sans s'arrêter pendant 5 bonnes minutes ce soir ?","duree_sec":0,"suggestion_boutique":"Gel orgasmique stimulant"},{"id":70,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Toucher","texte":"Préférez-vous une montée lente avec retenue (edging) ou un orgasme rapide et explosif ?","duree_sec":0,"suggestion_boutique":"Anneau vibrant retardateur"},{"id":71,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Vue","texte":"Si vous pouviez choisir trois accessoires dans cette boutique pour cette nuit, lesquels prendriez-vous ?","duree_sec":0,"suggestion_boutique":"Kit complet 50 Nuances"},{"id":72,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Ouie","texte":"Quel mot interdit ou gage coquin aimeriez-vous imposer à votre partenaire pour le reste de la soirée ?","duree_sec":0,"suggestion_boutique":"Paddle souple ou cravache fine"},{"id":73,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Toucher","texte":"Quelle zone sensible adorez-vous sentir légèrement pincée, mordillée ou stimulée avec intensité ?","duree_sec":0,"suggestion_boutique":"Pinces réglables douces"},{"id":74,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Vue","texte":"Aimeriez-vous inverser vos rôles habituels ce soir : celui qui suit d'habitude prend toutes les commandes ?","duree_sec":0,"suggestion_boutique":"Harnais ergonomique sans bretelles"},{"id":75,"niveau":"Audacieux","type":"Verite","sens_ou_zone":"Ouie","texte":"Quelle est la chose la plus osée que vous ayez faite ou rêvée de faire en couple ?","duree_sec":0,"suggestion_boutique":"Jeu de défis extrêmes pour couple"},{"id":76,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Maintenez délicatement les deux poignets de votre partenaire dans une seule main pendant 30 secondes tout en caressant sa nuque de l'autre.","duree_sec":30,"suggestion_boutique":"Ruban de bondage en satin"},{"id":77,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Ouie","texte":"Donnez à votre partenaire trois ordres précis et sensuels qu'il ou elle devra exécuter dès votre retour à la maison.","duree_sec":30,"suggestion_boutique":"Kit domination douce"},{"id":78,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Vue","texte":"Bandez les yeux de votre partenaire (ou demandez-lui de les fermer) et touchez-le à trois endroits différents en 30 secondes.","duree_sec":30,"suggestion_boutique":"Masque occultant dentelle ou cuir"},{"id":79,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Donnez une petite fessée rythmée et complice sur la hanche ou la cuisse de votre partenaire, suivie d'une caresse lente.","duree_sec":20,"suggestion_boutique":"Paddle en cuir souple"},{"id":80,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Gout","texte":"Embrassez votre partenaire passionnément pendant 20 secondes en lui interdisant de bouger les mains.","duree_sec":20,"suggestion_boutique":"Menottes en fourrure ou velours"},{"id":81,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Ouie","texte":"Racontez à voix basse à l'oreille de votre partenaire le scénario exact de ce que vous allez lui faire ce soir.","duree_sec":30,"suggestion_boutique":"Coffret soirée torride"},{"id":82,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Caressez lentement l'intérieur des cuisses ou les hanches de votre partenaire par-dessus ses vêtements pendant 30 secondes.","duree_sec":30,"suggestion_boutique":"Gel stimulant effet chaud"},{"id":83,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Vue","texte":"Choisissez ensemble un mot de sécurité (Safeword) et décidez qui sera le maître ou la maîtresse de cérémonie ce soir.","duree_sec":25,"suggestion_boutique":"Coffret initiation BDSM"},{"id":84,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Exercez une légère pression des doigts sur la nuque et les épaules de votre partenaire comme un massage profond et autoritaire.","duree_sec":30,"suggestion_boutique":"Baguette de massage Wand"},{"id":85,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Ouie","texte":"Interdisez à votre partenaire de prononcer un mot courant pendant 5 minutes : chaque erreur vaudra un gage coquin ce soir.","duree_sec":20,"suggestion_boutique":"Jeu de gages audacieux"},{"id":86,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Gout","texte":"Mordillez doucement la lèvre inférieure de votre partenaire puis soufflez doucement sur sa peau.","duree_sec":20,"suggestion_boutique":"Huile comestible chauffante"},{"id":87,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Tracez une ligne lente du creux du cou jusqu'au bas du ventre de votre partenaire par-dessus ses vêtements.","duree_sec":30,"suggestion_boutique":"Lingerie ouverte"},{"id":88,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Vue","texte":"Fixez votre partenaire intensément pendant 20 secondes avec un sourire provocateur sans prononcer un seul mot.","duree_sec":20,"suggestion_boutique":"Masque loup vénitien ou dentelle"},{"id":89,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Toucher","texte":"Faites un massage ciblé du bas du dos en descendant jusqu'aux hanches avec une pression ferme et assurée.","duree_sec":35,"suggestion_boutique":"Lubrifiant longue durée"},{"id":90,"niveau":"Audacieux","type":"Action","sens_ou_zone":"Ouie","texte":"Chuchotez à votre partenaire l'accessoire ou l'expérience que vous voulez absolument tester ensemble cette semaine.","duree_sec":25,"suggestion_boutique":"Carte cadeau ou coffret découverte"}];
+    const DJINN_MEDALLION = "data:image/jpeg;base64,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";
+    const NIVEAUX = {
+      Tendre: { icon: "level-tendre", className: "level-tendre" },
+      Complice: { icon: "level-complice", className: "level-complice" },
+      Audacieux: { icon: "level-audacieux", className: "level-audacieux" }
+    };
+    const SENS = {
+      Toucher: { label: "Toucher", icon: "sense-toucher" },
+      Ouie: { label: "Ouïe", icon: "sense-ouie" },
+      Vue: { label: "Vue", icon: "sense-vue" },
+      Odorat: { label: "Odorat", icon: "sense-odorat" },
+      Gout: { label: "Goût", icon: "sense-gout" }
+    };
+    const TYPES = { Verite: "Vérité", Action: "Action" };
+    const state = { level: "Tous", type: "Tous", sense: "Tous", filtered: [...CARTES], currentId: 1, showBack: false };
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+    function setUse(selector, symbolId) {
+      $(selector).setAttribute("href", "#" + symbolId);
+    }
+
+    function renderCard(card) {
+      const gameCard = $("#gameCard");
+      const empty = !card;
+      gameCard.hidden = empty;
+      $("#emptyState").hidden = !empty;
+      ["#prevCard", "#nextCard", "#randomCard", "#flipCard"].forEach((selector) => { $(selector).disabled = empty; });
+      if (empty) {
+        $("#cardPosition").textContent = "Aucune carte dans cette sélection";
+        return;
+      }
+
+      state.currentId = card.id;
+      const niveau = NIVEAUX[card.niveau];
+      const sens = SENS[card.sens_ou_zone];
+      gameCard.classList.remove("level-tendre", "level-complice", "level-audacieux");
+      gameCard.classList.add(niveau.className);
+      gameCard.dataset.cardId = String(card.id);
+      gameCard.setAttribute("aria-label", "Carte " + card.id + ", " + card.niveau + ". Retourner la carte");
+      $("#cardLevel").textContent = card.niveau;
+      $("#cardType").textContent = TYPES[card.type];
+      $("#senseLabel").textContent = sens.label;
+      $("#cardText").textContent = card.texte;
+      $("#cardText").classList.toggle("long", card.texte.length > 115 && card.texte.length <= 155);
+      $("#cardText").classList.toggle("xlong", card.texte.length > 155);
+      $("#chronoValue").textContent = card.duree_sec > 0 ? card.duree_sec + " s" : "Libre";
+      $("#chrono").classList.toggle("is-free", card.duree_sec === 0);
+      $("#suggestionText").textContent = card.suggestion_boutique;
+      $("#cardNumber").textContent = "N° " + String(card.id).padStart(2, "0") + " / 90";
+      setUse("#levelIconUse", niveau.icon);
+      setUse("#levelWatermarkUse", niveau.icon);
+      setUse("#senseUse", sens.icon);
+
+      const index = state.filtered.findIndex((item) => item.id === card.id);
+      $("#cardPosition").textContent = index >= 0
+        ? "Carte " + (index + 1) + " sur " + state.filtered.length + " dans cette sélection"
+        : "Carte " + card.id + " sur 90";
+      if ([...$("#cardPicker").options].some((option) => option.value === String(card.id))) {
+        $("#cardPicker").value = String(card.id);
+      }
+    }
+
+    function applyFilters() {
+      state.filtered = CARTES.filter((card) =>
+        (state.level === "Tous" || card.niveau === state.level) &&
+        (state.type === "Tous" || card.type === state.type) &&
+        (state.sense === "Tous" || card.sens_ou_zone === state.sense)
+      );
+      const picker = $("#cardPicker");
+      picker.innerHTML = state.filtered.length
+        ? state.filtered.map((card) => '<option value="' + card.id + '">N° ' + String(card.id).padStart(2, "0") + " · " + card.niveau + " · " + TYPES[card.type] + "</option>").join("")
+        : '<option value="">Aucune carte</option>';
+      picker.disabled = state.filtered.length === 0;
+      $("#resultCount").textContent = state.filtered.length + (state.filtered.length > 1 ? " cartes" : " carte");
+      const current = state.filtered.find((card) => card.id === state.currentId) || state.filtered[0];
+      renderCard(current || null);
+    }
+
+    function stepCard(direction) {
+      if (!state.filtered.length) return;
+      const index = state.filtered.findIndex((card) => card.id === state.currentId);
+      const nextIndex = (Math.max(index, 0) + direction + state.filtered.length) % state.filtered.length;
+      renderCard(state.filtered[nextIndex]);
+    }
+
+    function toggleCard() {
+      if ($("#gameCard").hidden) return;
+      state.showBack = !state.showBack;
+      $("#gameCard").classList.toggle("show-back", state.showBack);
+      $("#gameCard").setAttribute("aria-pressed", String(state.showBack));
+      $("#flipCard").textContent = state.showBack ? "Voir le recto" : "Voir le dos";
+      $("#flipCard").setAttribute("aria-pressed", String(state.showBack));
+    }
+
+    function activateTab(name) {
+      $$(".tab-button").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.tab === name)));
+      $$(".panel").forEach((panel) => {
+        const active = panel.id === "panel-" + name;
+        panel.classList.toggle("active", active);
+        panel.hidden = !active;
+      });
+    }
+
+    function buildTicks(groupId, cx, cy, count, inner, outer, majorEvery) {
+      const group = document.getElementById(groupId);
+      const namespace = "http://www.w3.org/2000/svg";
+      for (let index = 0; index < count; index += 1) {
+        const angle = (index / count) * Math.PI * 2;
+        const major = index % majorEvery === 0;
+        const start = major ? inner - 5 : inner;
+        const line = document.createElementNS(namespace, "line");
+        line.setAttribute("x1", String(cx + Math.sin(angle) * start));
+        line.setAttribute("y1", String(cy - Math.cos(angle) * start));
+        line.setAttribute("x2", String(cx + Math.sin(angle) * outer));
+        line.setAttribute("y2", String(cy - Math.cos(angle) * outer));
+        line.setAttribute("stroke-width", major ? "2" : "0.8");
+        group.appendChild(line);
+      }
+    }
+
+    let wheelAngle = 0;
+    let wheelSpinning = false;
+    function spinWheel() {
+      if (wheelSpinning) return;
+      wheelSpinning = true;
+      const button = $("#spinWheel");
+      const result = $("#wheelResult");
+      const names = ["Tendre", "Complice", "Audacieux"];
+      const centers = [-30, 90, 210];
+      const winningIndex = Math.floor(Math.random() * names.length);
+      const desired = -90 - centers[winningIndex];
+      const normalized = ((wheelAngle % 360) + 360) % 360;
+      const delta = ((desired - normalized) % 360 + 360) % 360;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const duration = reducedMotion ? 20 : 4800;
+      wheelAngle += (reducedMotion ? 0 : 1800) + delta;
+      button.disabled = true;
+      result.innerHTML = "<small>L’astrolabe consulte les étoiles</small>…";
+      const rotor = $("#wheelRotor");
+      rotor.style.transition = "transform " + duration + "ms cubic-bezier(0.12, 0.65, 0.12, 1)";
+      rotor.style.transform = "rotate(" + wheelAngle + "deg)";
+      window.setTimeout(() => {
+        result.innerHTML = "<small>La roue des Désirs révèle</small>" + names[winningIndex];
+        button.disabled = false;
+        wheelSpinning = false;
+      }, duration + 60);
+    }
+
+    function downloadBlob(content, type, filename) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadSVG(id, filename) {
+      const clone = document.getElementById(id).cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.querySelectorAll("[style]").forEach((element) => element.removeAttribute("style"));
+      const content = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+      downloadBlob(content, "image/svg+xml;charset=utf-8", filename);
+    }
+
+    $$(".tab-button").forEach((button) => button.addEventListener("click", () => activateTab(button.dataset.tab)));
+    $$("#levelFilters .segment").forEach((button) => button.addEventListener("click", () => {
+      state.level = button.dataset.level;
+      $$("#levelFilters .segment").forEach((item) => item.classList.toggle("active", item === button));
+      applyFilters();
+    }));
+    $("#typeFilter").addEventListener("change", (event) => { state.type = event.target.value; applyFilters(); });
+    $("#senseFilter").addEventListener("change", (event) => { state.sense = event.target.value; applyFilters(); });
+    $("#cardPicker").addEventListener("change", (event) => {
+      const card = state.filtered.find((item) => item.id === Number(event.target.value));
+      renderCard(card || null);
+    });
+    $("#prevCard").addEventListener("click", () => stepCard(-1));
+    $("#nextCard").addEventListener("click", () => stepCard(1));
+    $("#randomCard").addEventListener("click", () => {
+      if (state.filtered.length < 2) return;
+      let card = state.filtered[Math.floor(Math.random() * state.filtered.length)];
+      if (card.id === state.currentId) card = state.filtered[(state.filtered.indexOf(card) + 1) % state.filtered.length];
+      renderCard(card);
+    });
+    $("#flipCard").addEventListener("click", toggleCard);
+    $("#gameCard").addEventListener("click", toggleCard);
+    $("#gameCard").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCard(); }
+    });
+    $("#resetFilters").addEventListener("click", () => {
+      state.level = "Tous"; state.type = "Tous"; state.sense = "Tous";
+      $("#typeFilter").value = "Tous"; $("#senseFilter").value = "Tous";
+      $$("#levelFilters .segment").forEach((item) => item.classList.toggle("active", item.dataset.level === "Tous"));
+      applyFilters();
+    });
+    $("#spinWheel").addEventListener("click", spinWheel);
+    $("#downloadWheel").addEventListener("click", () => downloadSVG("desireWheel", "djinn-fizz-roue-des-desirs.svg"));
+    $("#downloadSeal").addEventListener("click", () => downloadSVG("djinnSeal", "djinn-fizz-sceau.svg"));
+    $("#downloadJson").addEventListener("click", () => downloadBlob(JSON.stringify(CARTES, null, 2), "application/json;charset=utf-8", "cartes_jeux_coquins_90.json"));
+
+    const gallery = $("#senseGallery");
+    Object.entries(SENS).forEach(([key, sens]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "sense-button";
+      button.innerHTML = '<svg aria-hidden="true"><use href="#' + sens.icon + '"/></svg><span>' + sens.label + "</span>";
+      button.addEventListener("click", () => {
+        state.sense = key;
+        $("#senseFilter").value = key;
+        applyFilters();
+        $("#gameCard").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      gallery.appendChild(button);
+    });
+
+    $("#backPortrait").src = DJINN_MEDALLION;
+    $("#sealPortrait").setAttribute("href", DJINN_MEDALLION);
+    buildTicks("wheelTicks", 300, 300, 60, 232, 246, 5);
+    buildTicks("sealTicks", 200, 200, 48, 157, 166, 4);
+    applyFilters();
+
+    window.DjinnFizz = Object.freeze({
+      cards: CARTES,
+      niveaux: NIVEAUX,
+      sens: SENS,
+      renderCard,
+      spinWheel
+    });
+  </script>
+</body>
+</html>
