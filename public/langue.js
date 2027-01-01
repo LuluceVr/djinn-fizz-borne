@@ -8,6 +8,7 @@ const Langue = (() => {
   const ATTRIBUTS = ["aria-label", "placeholder", "alt", "title"];
   const suites = [];
   let langue = "fr";
+  let choisie = false; /* un drapeau a été touché : le Djinn s'y tient, même si on lui écrit dans une autre langue */
 
   /* Une valeur peut être une fonction : elle est relue à chaque changement de langue (prix, heure, nom traduit) */
   function tr(texte, valeurs) {
@@ -61,8 +62,12 @@ const Langue = (() => {
     document.querySelectorAll("[data-langue]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.langue === langue)));
     suites.forEach((f) => f());
   }
-  document.querySelectorAll("[data-langue]").forEach((b) => b.addEventListener("click", () => choisir(b.dataset.langue)));
+  document.querySelectorAll("[data-langue]").forEach((b) => b.addEventListener("click", () => {
+    choisie = true;
+    choisir(b.dataset.langue);
+  }));
+  const oublier = () => { choisie = false; choisir("fr"); }; /* client suivant : écran d'origine */
 
-  return { tr, typo, ecrire, moment, euros, carte, choisir, surChangement: (f) => suites.push(f), get code() { return langue; } };
+  return { tr, typo, ecrire, moment, euros, carte, choisir, oublier, surChangement: (f) => suites.push(f), get code() { return langue; }, get choisie() { return choisie; } };
 })();
 const { tr, typo, ecrire } = Langue;

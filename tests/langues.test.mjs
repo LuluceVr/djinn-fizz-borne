@@ -8,7 +8,7 @@ const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const TRADUCTIONS = new Function(`${lire("public/traductions.js")}; return TRADUCTIONS;`)();
 const source = lire("netlify/lib/traductions.mjs");
 const { traduireCarte } = await import("../netlify/lib/traductions.mjs");
-const { langueValide } = await import("../netlify/lib/langues.mjs");
+const { devinerLangue, langueValide } = await import("../netlify/lib/langues.mjs");
 
 /* Écrits pareil dans les trois langues */
 const SANS_TRADUCTION = new Set(["Djinn Fizz", "Designed & powered by", "DJINN FIZZ", "DF", "18", "+", "0%", "Welcome!", "¡Bienvenido!", "Ask me in your language.",
@@ -60,6 +60,31 @@ test("une carte modifiée en français n'affiche pas une traduction périmée ; 
   assert.equal(traduireCarte(carte).es.boutique, "Vela de ambiente de luz tenue");
   assert.deepEqual(traduireCarte({ ...carte, texte: "Autre consigne." }), {});
   assert.equal(traduireCarte({ ...carte, texte: "Autre consigne.", texte_en: "Another task." }).en.texte, "Another task.");
+});
+
+test("le script de la migration V2 porte les mêmes textes que le code, chacun lié à son texte français", () => {
+  const lignes = [...source.matchAll(/^ {2}(\d+): (\[.*\]),?$/gm)].map(([, id, l]) => [id, ...JSON.parse(l)]);
+  const sql = lire("sources/cartes/colonnes-traductions.sql");
+  const ecrit = (t) => `'${t.replaceAll("'", "''")}'`;
+  for (const [id, ...textes] of lignes) assert.ok(sql.includes(`(${id}, ${textes.map(ecrit).join(", ")})`), `carte ${id}`);
+});
+
+test("un drapeau touché fixe la langue du Djinn ; sans drapeau, chacun peut écrire dans la sienne", async () => {
+  const { consigneLangue, rappelLangue } = await import("../netlify/functions/chat.mjs");
+  for (const [langue, nom] of Object.entries({ fr: "français", en: "anglais", es: "espagnol" })) {
+    assert.match(consigneLangue(langue, true), new RegExp(`a choisi le ${nom}`));
+    assert.doesNotMatch(consigneLangue(langue, true), /langue du dernier message/);
+    assert.match(consigneLangue(langue, false), /langue du dernier message/);
+    assert.notEqual(rappelLangue(langue, true), rappelLangue(langue, false));
+  }
+});
+
+test("sans drapeau, la langue du message est reconnue, ou laissée au modèle, ou celle de l'écran", () => {
+  const cas = { fr: ["Mon signe est Lion", "Je suis Lion", "Quelle huile choisir ?", "J'ai envie d'un cadeau"], en: ["Can you suggest a poster?", "Which poppers are best?", "I'm a Leo"],
+    es: ["Soy Leo, ¿qué me espera esta noche?", "Busco un regalo para mi novia"], autre: ["Welches Massageöl empfehlen Sie mir?", "Was ist das für ein Spiel?", "Quale olio mi consigli per un massaggio?", "Какое масло?"] };
+  for (const [langue, textes] of Object.entries(cas)) for (const t of textes) assert.equal(devinerLangue([t]), langue, t);
+  for (const t of ["poppers", "Massage tantrique doux", "Huile comestible fraise", "Gémeaux"]) assert.equal(devinerLangue([t]), null, t);
+  assert.equal(devinerLangue(["lingerie", "Which gift would you choose?"]), "en"); /* mot seul : la conversation continue */
 });
 
 test("seules les trois langues sont acceptées", () => {

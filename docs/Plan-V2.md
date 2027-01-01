@@ -102,7 +102,7 @@ Trois nouvelles tables au lieu de huit.
 - Le journal des modifications est retiré du périmètre.
 - RLS activé partout, sans accès public. Les droits inutiles des rôles publics sont retirés.
 
-**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie : le client lit un texte relu, sans attente, sans coût et même hors ligne. Elles sont aujourd'hui dans le code. Le script `sources/cartes/colonnes-traductions.sql`, prêt mais **non exécuté**, les place dans Supabase. Une colonne remplie passe alors avant le code.
+**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie : le client lit un texte relu, sans attente, sans coût et même hors ligne. Elles sont aujourd'hui dans le code. **Décision du 1er janvier 2027 :** des colonnes anglaises et espagnoles sont ajoutées à `cartes_jeux` et pré-remplies avec la migration de l'étape 2, puis modifiables dans `/admin` à l'étape 3. Le script `sources/cartes/colonnes-traductions.sql` est prêt et **non exécuté**. Il remplit 124 cartes sur 125 : la n° 68 (poppers) n'est jamais jouée. Une carte dont le français a changé d'ici là reste vide et apparaît dans la liste finale du script. Une colonne remplie passe avant le code.
 
 Si un texte français change, sa traduction du code n'est plus affichée : la carte reste en français jusqu'à la nouvelle traduction. Une traduction enregistrée dans Supabase n'a pas cette protection : `/admin` devra signaler celles à revoir.
 
