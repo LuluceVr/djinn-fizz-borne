@@ -48,6 +48,10 @@ ol.page-corps { display: flex; flex-direction: column; gap: 0.6em; padding-left:
 .sablier { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #fff0bc; text-align: center; touch-action: manipulation; }
 .sablier svg { flex-shrink: 0; width: auto; height: 132px; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
 .sablier strong { display: block; font: 700 1.9rem/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+/* Le décompte, juste sous le sablier : un grand chiffre et son unité, lisibles à bout de bras */
+.sablier[data-etat="coule"] span { min-width: 124px; padding: 6px 12px 8px; border: 1.5px solid #d4af37; border-radius: 14px; background: #120b2a; }
+.sablier[data-etat="coule"] strong { font-size: 3.4rem; line-height: 1; }
+.sablier[data-etat="coule"] small { color: #f3d98b; }
 .sablier small { display: block; min-height: 1.3em; font-size: 0.88rem; line-height: 1.3; color: #cbd5e1; }
 .sablier[data-etat="pret"], .sablier[data-etat="fini"] { border-color: rgba(212, 175, 55, 0.6); background: rgba(212, 175, 55, 0.12); }
 .sablier .metal { fill: #d4af37; }
@@ -67,6 +71,9 @@ ol.page-corps { display: flex; flex-direction: column; gap: 0.6em; padding-left:
 .sablier[data-etat="fini"] .bas { transform: none; }
 .sablier[data-etat="pret"] svg, .sablier[data-etat="coule"] svg { transition: none; }
 .sablier.presse strong { color: #ff9db0; }
+.sablier.presse[data-etat="coule"] span { border-color: #ff9db0; }
+.sablier.presse.bat strong { animation: bat 0.12s ease-out; } /* à chaque bip des dernières secondes */
+@keyframes bat { from { transform: scale(1.13); } }
 
 /* Téléphone : le sablier se pose dans la carte, sous le texte */
 @media (max-width: 600px) {
@@ -78,8 +85,10 @@ ol.page-corps { display: flex; flex-direction: column; gap: 0.6em; padding-left:
   .sablier svg { height: 54px; }
   .sablier strong { font-size: 1.25rem; }
   .sablier small { font-size: 0.78rem; }
+  .sablier[data-etat="coule"] span { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 0; border: none; background: none; }
+  .sablier[data-etat="coule"] strong { font-size: 2.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sablier svg { transition: none; }
-  .sablier[data-etat="coule"] .filet { animation: none; }
+  .sablier[data-etat="coule"] .filet, .sablier.presse.bat strong { animation: none; }
 }

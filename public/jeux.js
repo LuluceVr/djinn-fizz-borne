@@ -198,6 +198,10 @@ const Jeux = (() => {
   }
 
   function peindreCoffret() {
+    const { coffret } = jeu; /* visuel sur mesure, ou rien : le dessin d'origine */
+    $("coffret").classList.toggle("sur-mesure", Boolean(coffret));
+    $("coffret").classList.toggle("avec-titre", Boolean(coffret?.avecTitre));
+    $("coffret").style.setProperty("--visuel", coffret ? `url("${coffret.image}")` : "none");
     document.querySelectorAll(".coffret-face").forEach((face) => {
       face.querySelector("use").setAttribute("href", `#${jeu.icone}`);
       ecrire(face.querySelector("strong"), "{titre}", { titre: titre(jeu) });
@@ -365,7 +369,7 @@ const Jeux = (() => {
   /* ================= SABLIER ================= */
   const sablier = Grimoire.sablier($("btn-sablier"), {
     depart: () => reagir("chrono"),
-    tic: () => Sons.jouer("tic"),
+    tic: (tension) => Sons.jouer("tic", tension),
     gong() {
       Sons.jouer("gong");
       eclater();
@@ -874,28 +878,34 @@ const Jeux = (() => {
     if (t === "⌫") b.setAttribute("aria-label", "Effacer");
     return b;
   }));
-  $("btn-caisse").addEventListener("click", () => {
+  /* Le même pavé ouvre les réglages de la borne (borne.js). « corps » complète la demande ; « suite » reçoit la réponse. */
+  let usageCode = null; /* { route, corps, suite } */
+  function demanderCode(route, corps, suite) {
+    usageCode = { route, corps, suite };
     code = "";
     ecrire($("caisse-message"), "Réservé à l'équipe de la boutique.");
     peindreCode();
     caisse.showModal();
-  });
+  }
+  $("btn-caisse").addEventListener("click", () => demanderCode("/api/deverrouiller", () => ({ formule: formule?.id }), (data) => {
+    recevoirAcces(data);
+    debloquer();
+  }));
   $("caisse-fermer").addEventListener("click", () => caisse.close());
   caisse.addEventListener("close", () => { code = ""; peindreCode(); });
 
   $("caisse-valider").addEventListener("click", async () => {
-    const s = session;
+    const s = session, { route, corps, suite } = usageCode;
     envoi = true;
     peindreCode();
     ecrire($("caisse-message"), "Vérification…");
     try {
-      const res = await fetch("/api/deverrouiller", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, formule: formule?.id }) });
+      const res = await fetch(route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, ...corps() }) });
       const data = await res.json().catch(() => ({}));
       if (s !== session) return;
       if (res.ok) {
-        recevoirAcces(data);
         caisse.close();
-        debloquer();
+        suite(data);
         return;
       }
       const reste = data.restants;
@@ -993,6 +1003,7 @@ const Jeux = (() => {
     get enReglement() { return paiement !== null; },
     get numero() { return ecran === "menu" ? null : jeu?.id ?? null; },
     dessinerTransfert,
+    demanderCode,
     actualiser() {
       aJour = false;
       charger();

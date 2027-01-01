@@ -1,6 +1,23 @@
 /* Phrase française → [anglais, espagnol]. Les cartes sont traduites côté serveur (netlify/lib/traductions.mjs).
    Les tests vérifient qu'aucune phrase de l'écran ne manque ici. */
 const TRADUCTIONS = {
+  /* ===== Réglages de la borne et décompte du sablier ===== */
+  "Réglages de la borne": ["Kiosk settings", "Ajustes del quiosco"],
+  "Style des transitions": ["Transition style", "Estilo de las transiciones"],
+  "Fondu céleste": ["Celestial fade", "Fundido celeste"],
+  "Les écrans montent en douceur, les cartes s'éventent et se retournent.": ["Screens rise gently, cards fan out and turn over.", "Las pantallas suben con suavidad, las cartas se abren en abanico y se giran."],
+  "Glissement doux": ["Soft slide", "Deslizamiento suave"],
+  "Écrans et cartes arrivent de la droite.": ["Screens and cards slide in from the right.", "Pantallas y cartas llegan desde la derecha."],
+  "Ouverture grimoire": ["Spellbook opening", "Apertura de grimorio"],
+  "Tout s'ouvre comme une page qu'on tourne.": ["Everything opens like a turning page.", "Todo se abre como una página que se pasa."],
+  "Aucune": ["None", "Ninguna"],
+  "Affichage immédiat, le plus léger pour la tablette.": ["Instant display, the lightest for the tablet.", "Visualización inmediata, la más ligera para la tableta."],
+  "Enregistrement…": ["Saving…", "Guardando…"],
+  "Enregistré. Toute la borne utilise ce style.": ["Saved. The whole kiosk uses this style.", "Guardado. Todo el quiosco usa este estilo."],
+  "Saisissez de nouveau le code de l'équipe.": ["Enter the team code again.", "Introduzca de nuevo el código del equipo."],
+  "Cette tablette demande de réduire les animations : aucun style ne se verra.": ["This tablet asks for reduced motion: no style will be visible.", "Esta tableta pide reducir las animaciones: no se verá ningún estilo."],
+  "secondes": ["seconds", "segundos"],
+  "seconde": ["second", "segundo"],
   /* ===== Accueil et barres ===== */
   "Bonsoir et bienvenue ! Je suis **Djinn Fizz**, le génie de vos envies. Que puis-je pour vous ?": ["Good evening and welcome! I'm **Djinn Fizz**, the genie of your desires. What can I do for you?", "¡Buenas noches y bienvenido! Soy **Djinn Fizz**, el genio de sus deseos. ¿En qué puedo ayudarle?"],
   "L'Animateur Farceur": ["The Playful Host", "El Animador Bromista"],

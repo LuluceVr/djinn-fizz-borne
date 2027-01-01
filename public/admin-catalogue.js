@@ -1,4 +1,4 @@
-/* Administration : jeux, formules de vente, taux de TVA et cartes. Chaque enregistrement agit tout de suite ;
+/* Administration : jeux, formules de vente, taux de TVA, cartes et visuels. Chaque enregistrement agit tout de suite ;
    le serveur refait tous les contrôles et refuse une ligne modifiée entre-temps sur un autre appareil. */
 (() => {
   "use strict";
@@ -18,6 +18,12 @@
   };
   const OPTIONS = { etoiles: "Étoiles pour gagner", jokers: "Jokers par joueur", cartes_par_main: "Cartes par joueur" };
   const ICONES = { "ico-roue": "Roue", "ico-duel": "Lunes", "ico-toucher": "Main", "ico-soiree": "Groupe", "ico-jeux": "Cartes", "ico-complice": "Flamme", "ico-etoile": "Étoile", "ico-horoscope": "Planète", "ico-musique": "Musique", "ico-ouie": "Oreille" };
+
+  const PERSONNAGES = { animateur: "L'Animateur (affiches et jeux)", professeur: "Le Professeur (Conseil Expert)", voyant: "L'Astrologue (Horoscope)" };
+  const POSES = { ferme: "Bouche fermée", ouvert: "Bouche ouverte", reflexion: "Réflexion", clindoeil: "Clin d'œil", emerveille: "Émerveillé" };
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const VISUELS = ["coffret", "costume", "affiche"];
+  const ORDONNEES = ["jeux", "formules", "medias"];
 
   let catalogue = null, occupe = false;
 
@@ -69,32 +75,38 @@
     if (mecanique === "soiree") return accord(liste.filter((c) => c.public_cible === "groupe" || c.jouable_groupe).length, "carte") + " à distribuer";
     return `${accord(duo.filter((c) => !telephoneSeul(c)).length, "carte")} sur la borne, ${duo.length} sur le téléphone`;
   }
+  const adresse = (cle) => (cle.startsWith("affiches/") ? `/${cle}` : `/visuels/${cle}`);
+  const livree = (m) => Object.values(m.fichiers).some((f) => f.startsWith("affiches/"));
+  const jourEcrit = (v) => `${Number(v.slice(3)) === 1 ? "1er" : Number(v.slice(3))} ${MOIS[v.slice(0, 2) - 1]}`;
   const paquets = () => [...new Set([...catalogue.cartes, ...catalogue.jeux].map((l) => l.paquet))].sort((a, b) => a.localeCompare(b, "fr"));
 
   /* ================= ENVOIS ================= */
   async function envoyer(corps, succes) {
     if (occupe) return { error: "Un enregistrement est déjà en cours." };
     occupe = true;
-    $("catalogue-erreur").textContent = "";
+    $("catalogue-erreur").textContent = $("visuels-erreur").textContent = "";
     const data = await requete(ROUTE, corps);
     occupe = false;
     if (data.ferme || data.error) return data;
     suivreVersion(data.versionAvant, data.version);
     recevoir(data);
-    $("catalogue-etat").textContent = succes;
+    $("catalogue-etat").textContent = corps.table === "medias" ? "" : succes;
+    $("visuels-etat").textContent = corps.table === "medias" ? succes : "";
     return data;
   }
-  const signaler = (data) => { if (data.error) $("catalogue-erreur").textContent = [data.error, ...Object.values(data.erreurs || {})].join(" "); };
+  const signaler = (data, table = "") => { if (data.error) $(table === "medias" ? "visuels-erreur" : "catalogue-erreur").textContent = [data.error, ...Object.values(data.erreurs || {})].join(" "); };
   const nomme = (ligne) => ligne.titre || ligne.libelle || (ligne.id ? `Carte ${ligne.id}` : "La carte");
 
   async function basculer(table, ligne) {
     const champ = table === "cartes" ? "active" : "actif", visible = !ligne[champ];
-    signaler(await envoyer({ action: "enregistrer", table, id: ligne.id, revision: ligne.revision, valeurs: { ...ligne, [champ]: visible } }, `« ${nomme(ligne)} » : ${visible ? "visible" : "masqué"}. La borne suit en 30 secondes au plus.`));
+    signaler(await envoyer({ action: "enregistrer", table, id: ligne.id, revision: ligne.revision, valeurs: { ...ligne, [champ]: visible } }, `« ${nomme(ligne)} » : ${visible ? "visible" : "masqué"}. La borne suit en 30 secondes au plus.`), table);
   }
+  /* Les visuels se classent entre ceux du même usage ; le serveur attend toujours la liste entière */
   async function deplacer(table, id, pas) {
-    const ids = enOrdre(catalogue[table]).map((l) => l.id), i = ids.indexOf(id);
+    const { usage } = catalogue[table].find((l) => l.id === id), tous = enOrdre(catalogue[table]);
+    const ids = [...tous.filter((l) => l.usage !== usage), ...tous.filter((l) => l.usage === usage)].map((l) => l.id), i = ids.indexOf(id);
     [ids[i], ids[i + pas]] = [ids[i + pas], ids[i]];
-    signaler(await envoyer({ action: "ordonner", table, ids }, "Ordre enregistré."));
+    signaler(await envoyer({ action: "ordonner", table, ids }, "Ordre enregistré."), table);
     const sens = pas < 0 ? "monter" : "descendre";
     const rang = document.querySelector(`[data-ligne="${table}-${id}"]`);
     (rang?.querySelector(`[data-sens="${sens}"]:enabled`) || rang?.querySelector("[data-sens]:enabled"))?.focus();
@@ -109,10 +121,10 @@
       el("div", { classe: "rang-texte" }, el("h3", { textContent: titre }), ...details.map((d) => el("p", { textContent: d })), ...alertes.map((a) => el("p", { classe: "alerte", textContent: a }))),
       apres || null,
       el("div", { classe: "rang-actions" },
-        ["jeux", "formules"].includes(table) && fleche("monter", -1, "↑"), ["jeux", "formules"].includes(table) && fleche("descendre", 1, "↓"),
+        ORDONNEES.includes(table) && fleche("monter", -1, "↑"), ORDONNEES.includes(table) && fleche("descendre", 1, "↓"),
         ...actions,
         bouton(visible ? "Masquer" : "Afficher", () => basculer(table, ligne)),
-        bouton("Dupliquer", () => dupliquer(table, ligne)),
+        table !== "medias" && bouton("Dupliquer", () => dupliquer(table, ligne)),
         bouton("Modifier", () => editer(table, ligne), { "aria-label": `Modifier « ${nomme(ligne)} »` })));
   }
 
@@ -143,6 +155,29 @@
     }));
   }
 
+  function peindreVisuels() {
+    for (const usage of VISUELS) {
+      const liste = enOrdre(catalogue.medias).filter((m) => m.usage === usage);
+      $(`liste-${usage}`).replaceChildren(...liste.map((m, i) => {
+        const jeux = catalogue.jeux.filter((j) => j.coffret_id === m.id).map((j) => j.titre);
+        const details = {
+          coffret: () => [jeux.length ? `Utilisé par : ${jeux.join(", ")}.` : "Utilisé par aucun jeu.", m.avec_titre ? "Le nom du jeu s'écrit dessus." : ""],
+          costume: () => [PERSONNAGES[m.personnage], m.debut ? `Chaque année, du ${jourEcrit(m.debut)} au ${jourEcrit(m.fin)}.` : "Toute l'année.", `${accord(Object.keys(m.fichiers).length, "pose")} sur 5.`],
+          affiche: () => [livree(m) ? "Livrée avec la borne." : ""]
+        }[usage]().filter(Boolean);
+        return rang("medias", m, {
+          avant: el("img", { classe: `vignette ${usage}`, src: adresse(m.fichiers.image || m.fichiers.ferme), alt: "", loading: "lazy" }), titre: m.titre, details,
+          alertes: [!m.actif && (jeux.length ? "Masqué : ces jeux montrent le coffret d'origine." : "Masqué : absent de la borne.")].filter(Boolean),
+          actions: [!m.actif && !livree(m) && bouton("Supprimer", () => supprimer(m), { classe: "btn petit discret" })]
+        }, i, liste.length);
+      }), ...liste.length ? [] : [el("li", { classe: "suite", textContent: usage === "coffret" ? "Aucun coffret sur mesure : chaque jeu montre le coffret d'origine." : usage === "costume" ? "Aucun costume : le Djinn porte ses images d'origine." : "Aucune affiche." })]);
+    }
+  }
+  async function supprimer(m) {
+    if (!await confirmer(`Supprimer « ${m.titre} » ?`, "Supprimer", "Le visuel et ses images sont effacés pour de bon.")) return;
+    signaler(await envoyer({ action: "supprimer", table: "medias", id: m.id, revision: m.revision }, `« ${m.titre} » : supprimé.`), "medias");
+  }
+
   const PAS = 40;
   let montrees = PAS;
   function peindreCartes() {
@@ -164,30 +199,31 @@
     catalogue = data;
     const choisi = $("filtre-paquet").value;
     $("filtre-paquet").replaceChildren(new Option("Tous les paquets", ""), ...paquets().map((p) => new Option(p, p, false, p === choisi)));
-    peindreJeux(); peindreFormules(); peindreTaux(); peindreCartes();
+    peindreJeux(); peindreFormules(); peindreTaux(); peindreCartes(); peindreVisuels();
   }
   async function charger() {
     await chargerIcones().catch(() => {}); /* sans les dessins, tout reste utilisable */
     const data = await requete(ROUTE);
     if (data.ferme) return;
-    $("catalogue-erreur").textContent = data.error || "";
+    $("catalogue-erreur").textContent = $("visuels-erreur").textContent = data.error || "";
     if (!data.error) recevoir(data);
   }
   Administration.surConnexion(() => { if (!editeur.open) charger(); });
-  $("tab-catalogue").addEventListener("click", () => { if (!catalogue) charger(); });
+  ["catalogue", "visuels"].forEach((o) => $(`tab-${o}`).addEventListener("click", () => { if (!catalogue) charger(); }));
 
   /* ================= ÉDITEUR ================= */
   const editeur = $("editeur");
-  let courant = null, lecteurs = {}, origine = "";
+  let courant = null, lecteurs = {}, origine = "", envois = 0;
   const MODELES = {
-    jeux: () => ({ titre: "", titre_en: "", titre_es: "", accroche: "", accroche_en: "", accroche_es: "", regles: [], regles_en: [], regles_es: [], mecanique: "pioche", icone: "ico-jeux", joueurs_min: 2, joueurs_max: 2, paquet: "Classique", niveaux: NIVEAUX, gratuit: false, actif: false, reglages: {} }),
+    jeux: () => ({ titre: "", titre_en: "", titre_es: "", accroche: "", accroche_en: "", accroche_es: "", regles: [], regles_en: [], regles_es: [], mecanique: "pioche", icone: "ico-jeux", joueurs_min: 2, joueurs_max: 2, paquet: "Classique", niveaux: NIVEAUX, gratuit: false, actif: false, reglages: {}, coffret_id: null }),
     formules: () => ({ titre: "", titre_en: "", titre_es: "", prix_eur: "", prix_ttc: true, taux_tva_id: enOrdre(catalogue.formules)[0]?.taux_tva_id ?? catalogue.taux[0]?.id, jeux: [], heures: 24, actif: false }),
     taux: () => ({ libelle: "", taux: "", actif: true }),
-    cartes: () => ({ texte: "", texte_en: "", texte_es: "", suggestion_boutique: "", suggestion_en: "", suggestion_es: "", niveau: "Tendre", type: "Action", sens_ou_zone: "Toucher", duree_sec: 0, paquet: $("filtre-paquet").value || "Classique", active: false, telephone_seul: false, jouable_groupe: false, public_cible: "duo" })
+    cartes: () => ({ texte: "", texte_en: "", texte_es: "", suggestion_boutique: "", suggestion_en: "", suggestion_es: "", niveau: "Tendre", type: "Action", sens_ou_zone: "Toucher", duree_sec: 0, paquet: $("filtre-paquet").value || "Classique", active: false, telephone_seul: false, jouable_groupe: false, public_cible: "duo" }),
+    medias: (usage) => ({ usage, titre: "", fichiers: {}, personnage: usage === "costume" ? "animateur" : null, debut: null, fin: null, avec_titre: false, actif: false })
   };
-  const TITRES = { jeux: ["Nouveau jeu", "Modifier le jeu"], formules: ["Nouvelle formule", "Modifier la formule"], taux: ["Nouveau taux de TVA", "Modifier le taux"], cartes: ["Nouvelle carte", "Modifier la carte"] };
+  const TITRES = { jeux: ["Nouveau jeu", "Modifier le jeu"], formules: ["Nouvelle formule", "Modifier la formule"], taux: ["Nouveau taux de TVA", "Modifier le taux"], cartes: ["Nouvelle carte", "Modifier la carte"], medias: ["Nouveau visuel", "Modifier le visuel"] };
   /* Champs traduits : nom français → [anglais, espagnol] */
-  const TRADUITS = { jeux: ["titre", "accroche", "regles"], formules: ["titre"], taux: [], cartes: ["texte", "suggestion_boutique"] };
+  const TRADUITS = { jeux: ["titre", "accroche", "regles"], formules: ["titre"], taux: [], cartes: ["texte", "suggestion_boutique"], medias: [] };
   const traduit = (nom, suffixe) => (nom === "suggestion_boutique" && suffixe ? `suggestion${suffixe}` : nom + suffixe);
 
   /* Chaque constructeur pose son champ et dit comment le lire */
@@ -225,6 +261,56 @@
       lecteurs[nom] = () => { const choix = cases.filter(([, c]) => c.checked).map(([v]) => v); return type === "radio" ? choix[0] : choix; };
       return el("fieldset", { classe: "champ large", "data-champ": nom }, el("legend", { textContent: titre }), el("div", { classe: images ? "pilules images" : "pilules" }, ...cases.map(([v, c, t]) => el("label", {}, c, images && dessin(v), el("span", { textContent: t })))), aide && el("small", { textContent: aide }), el("p", { classe: "erreur" }));
     },
+    /* L'image part dès qu'elle est choisie ; le serveur la redessine, et c'est ce résultat qui s'affiche */
+    image(nom, titre, valeur, { usage, facultatif } = {}) {
+      let cle = valeur || "";
+      const pour = courant, c = el("input", { id: `e-${nom}`, type: "file", accept: "image/jpeg,image/png,image/webp", classe: "choix-fichier" });
+      const photo = el("img", { alt: "" }), etat = el("small", { role: "status" }), retirer = bouton("Retirer", () => { cle = ""; c.value = ""; peindre(); c.dispatchEvent(new Event("input", { bubbles: true })); }, { classe: "btn petit discret" });
+      const libelle = el("label", { for: c.id, classe: "btn petit" });
+      const bloc = el("div", { classe: "champ image", "data-champ": nom }, el("span", { classe: "image-titre", textContent: titre }), el("div", { classe: `image-cadre ${usage}` }, photo), c, libelle, facultatif && retirer, etat, el("p", { classe: "erreur" }));
+      function peindre(texte = facultatif && !cle ? "Facultatif : la bouche fermée la remplace." : "") {
+        photo.classList.toggle("hidden", !cle);
+        if (cle) photo.src = adresse(cle); else photo.removeAttribute("src");
+        libelle.textContent = cle ? "Remplacer" : "Choisir une image";
+        retirer.classList.toggle("hidden", !cle);
+        etat.textContent = texte;
+      }
+      c.addEventListener("change", async () => {
+        const [fichier] = c.files;
+        if (!fichier) return;
+        envois++;
+        $("editeur-enregistrer").disabled = c.disabled = true;
+        etat.textContent = "Préparation et envoi…";
+        bloc.querySelector(".erreur").textContent = "";
+        let data;
+        try { data = await requete(`/api/admin/visuels?usage=${usage}`, await ImageAdmin.preparer(fichier, { transparence: usage === "costume" }), "POST"); } catch (err) { data = { error: err.message }; }
+        envois--;
+        if (pour !== courant) return; /* fiche fermée entre-temps */
+        $("editeur-enregistrer").disabled = envois > 0;
+        c.disabled = false;
+        c.value = "";
+        if (data.ferme) return peindre();
+        if (data.error) { peindre(); bloc.querySelector(".erreur").textContent = data.error; return; }
+        cle = data.cle;
+        peindre(`Image vérifiée, ${Math.max(1, Math.round(data.poids / 1024))} Ko.`);
+        if ($("e-titre") && !$("e-titre").value) $("e-titre").value = fichier.name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ").trim().slice(0, 60);
+        accorder();
+      });
+      lecteurs[nom] = () => cle;
+      peindre();
+      return bloc;
+    },
+    /* Jour et mois, valables chaque année ; vide : toute l'année */
+    jour(nom, titre, valeur) {
+      const [mois, jour] = (valeur || "-").split("-");
+      const j = el("select", { id: `e-${nom}` }, new Option("Jour", ""), ...Array.from({ length: 31 }, (_, i) => { const v = String(i + 1).padStart(2, "0"); return new Option(i + 1, v, false, v === jour); }));
+      const m = el("select", { "aria-label": `${titre} : mois` }, new Option("Mois", ""), ...MOIS.map((t, i) => { const v = String(i + 1).padStart(2, "0"); return new Option(t, v, false, v === mois); }));
+      lecteurs[nom] = () => (j.value || m.value ? `${m.value}-${j.value}` : null);
+      const bloc = cadre(nom, titre, j), ligne = el("span", { classe: "unite jour" });
+      j.replaceWith(ligne);
+      ligne.append(j, m);
+      return bloc;
+    },
     /* Français, anglais et espagnol côte à côte */
     langues(nom, titre, ligne, { max, lignes, aide } = {}) {
       return el("fieldset", { classe: "champ large trois" }, el("legend", { textContent: titre }), ...LANGUES.map(([suffixe, langue]) => {
@@ -245,6 +331,11 @@
   const valeursDe = (v) => {
     const { relue, ...valeurs } = v, reglages = {};
     for (const nom of Object.keys(OPTIONS)) if (nom in valeurs) { if (nom in (catalogue.mecaniques[v.mecanique]?.options || {})) reglages[nom] = valeurs[nom]; delete valeurs[nom]; }
+    if (courant.table === "medias") {
+      const fichiers = {};
+      for (const nom of Object.keys(valeurs)) if (nom.startsWith("fichier_")) { if (valeurs[nom]) fichiers[nom.slice(8)] = valeurs[nom]; delete valeurs[nom]; }
+      return { usage: courant.usage, ...valeurs, fichiers };
+    }
     return courant.table === "jeux" ? { ...valeurs, reglages } : valeurs;
   };
 
@@ -260,6 +351,7 @@
       C.texte("paquet", "Paquet de cartes", l.paquet, { max: 40, liste: paquets(), aide: " " }),
       C.groupe("niveaux", "Niveaux des cartes", l.niveaux, NIVEAUX.map((n) => [n, n]), { aide: "Les Audacieuses ne s'affichent que sur le téléphone des clients." }),
       C.groupe("icone", "Icône", l.icone, catalogue.icones.map((i) => [i, ICONES[i] || i]), { type: "radio", images: true }),
+      C.choix("coffret_id", "Coffret", String(l.coffret_id ?? ""), [["", "Coffret d'origine"], ...enOrdre(catalogue.medias).filter((m) => m.usage === "coffret").map((m) => [String(m.id), m.actif ? m.titre : `${m.titre} (masqué)`])], "Les coffrets s'ajoutent dans l'onglet « Visuels ».", (v) => (v ? Number(v) : null)),
       C.bascule("gratuit", "Jeu gratuit", l.gratuit, "Jouable sans payer, sur la borne seulement."),
       C.bascule("actif", "Visible sur la borne", l.actif)
     ],
@@ -276,6 +368,17 @@
       C.nombre("taux", "Taux", l.taux, { min: 0, max: 100, step: 0.01, unite: "%" }),
       C.texte("libelle", "Nom", l.libelle, { max: 40, aide: "Par exemple : taux normal, taux réduit." }),
       C.bascule("actif", "Proposé pour les formules", l.actif)
+    ],
+    medias: (l) => [
+      C.texte("titre", "Nom", l.titre, { max: 60, aide: l.usage === "affiche" ? "Affiché sous l'image dans le Studio." : "Pour vous y retrouver : il ne s'affiche pas sur la borne." }),
+      ...l.usage === "costume" ? [
+        C.choix("personnage", "Personnage", l.personnage, Object.entries(PERSONNAGES)),
+        C.jour("debut", "Début de la saison", l.debut), C.jour("fin", "Fin de la saison", l.fin),
+        el("p", { classe: "large aide", textContent: "Sans dates, le costume vaut toute l'année. Images carrées, de préférence détourées (fond transparent), avec le visage au même endroit dans chaque pose." }),
+        el("div", { classe: "large poses" }, ...Object.entries(POSES).map(([pose, nom]) => C.image(`fichier_${pose}`, nom, l.fichiers[pose], { usage: "costume", facultatif: !["ferme", "ouvert"].includes(pose) })))
+      ] : [C.image("fichier_image", l.usage === "coffret" ? "Image de la boîte" : "Affiche", l.fichiers.image, { usage: l.usage })],
+      ...l.usage === "coffret" ? [C.bascule("avec_titre", "Écrire le nom du jeu dessus", l.avec_titre, "À couper si le nom est déjà dans l'image.")] : [],
+      C.bascule("actif", "Visible sur la borne", l.actif)
     ],
     cartes: (l) => [
       C.langues("texte", "Texte de la carte", l, { max: catalogue.longueurCarte }),
@@ -294,8 +397,10 @@
   };
 
   function editer(table, ligne) {
-    courant = { table, id: ligne.id ?? null, revision: ligne.revision };
+    courant = { table, id: ligne.id ?? null, revision: ligne.revision, usage: ligne.usage };
     lecteurs = {};
+    envois = 0;
+    $("editeur-enregistrer").disabled = false;
     Langue.choisir("fr");
     $("editeur-titre").textContent = TITRES[table][courant.id ? 1 : 0] + (table === "cartes" && courant.id ? ` ${courant.id}` : "");
     $("editeur-champs").replaceChildren(...FORMES[table](ligne),
@@ -313,7 +418,10 @@
     for (const nom of table === "cartes" ? [] : ["titre", "libelle"]) if (copie[nom]) copie[nom] = `${copie[nom].slice(0, 32)} (copie)`;
     editer(table, copie);
   }
-  document.querySelectorAll("[data-nouveau]").forEach((b) => b.addEventListener("click", () => { if (catalogue) editer(b.dataset.nouveau, MODELES[b.dataset.nouveau]()); }));
+  document.querySelectorAll("[data-nouveau]").forEach((b) => b.addEventListener("click", () => {
+    const nom = b.dataset.nouveau, table = VISUELS.includes(nom) ? "medias" : nom;
+    if (catalogue) editer(table, MODELES[table](nom));
+  }));
 
   /* Ce qui dépend d'un autre champ : réglages de la mécanique, cases imposées, prix, aperçu */
   function accorder() {
@@ -333,10 +441,17 @@
   }
 
   function peindreApercu() {
-    const { table } = courant, v = lireEditeur();
+    const { table, usage } = courant, v = lireEditeur();
+    $("apercu-prix").textContent = "";
+    if (table === "medias") {
+      const cle = v.fichier_image || v.fichier_ferme, noms = { coffret: "Le coffret sur la borne", costume: "Le Djinn sur la borne", affiche: "L'affiche dans le Studio" };
+      $("apercu-visuel").className = `apercu-visuel ${usage}`;
+      $("apercu-visuel").replaceChildren(...cle ? [el("img", { src: adresse(cle), alt: "" })] : [], ...v.avec_titre ? [el("strong", { textContent: "Nom du jeu" })] : []);
+      $("apercu-prix").replaceChildren(el("span", { textContent: noms[usage] }));
+      return;
+    }
     $("apercu-langues").replaceChildren(...[["fr", "FR"], ["en", "EN"], ["es", "ES"]].map(([code, nom]) => bouton(nom, () => { Langue.choisir(code); peindreApercu(); $("apercu-langues").querySelector("[aria-pressed=true]").focus(); }, { classe: "", "aria-pressed": String(Langue.code === code) })));
     const suffixe = Langue.code === "fr" ? "" : `_${Langue.code}`, dire = (nom) => (v[traduit(nom, suffixe)]?.length ? v[traduit(nom, suffixe)] : v[nom]);
-    $("apercu-prix").textContent = "";
     if (table === "formules") {
       const p = prix(v);
       $("apercu-prix").replaceChildren(el("b", { textContent: dire("titre") || "Nom de la formule" }), ...v.prix_eur > 0
@@ -401,6 +516,7 @@
   $("editeur-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const v = lireEditeur(), { table, id, revision } = courant, b = $("editeur-enregistrer");
+    if (envois) return;
     b.disabled = true;
     const data = await envoyer({ action: "enregistrer", table, id, revision, valeurs: valeursDe(v), ...table === "cartes" && { relue: v.relue === true } }, `« ${v.titre || v.libelle || (id ? `Carte ${id}` : "Nouvelle carte")} » : enregistré. La borne suit en 30 secondes au plus.`);
     b.disabled = false;

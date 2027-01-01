@@ -34,6 +34,7 @@ const personaSprites = {
   }
 };
 personaSprites.jeux = personaSprites.animateur; /* l'Animateur mène aussi les jeux */
+const SPRITES_ORIGINE = structuredClone(personaSprites);
 
 /* Préchargement des sprites pour éviter tout clignotement */
 /* Références conservées : sinon le navigateur peut libérer les images et la bouche prend du retard */
@@ -149,6 +150,8 @@ function currentClosedSprite() {
 }
 
 function currentExpressionSprite(key) {
+  const costume = costumes[currentPersona === "jeux" ? "animateur" : currentPersona];
+  if (costume) return costume[key];
   if (key === "emerveille") return EMERVEILLE_SPRITE;
   const exprs = personaExpressions[currentPersona] || personaExpressions.animateur;
   return exprs[key];
@@ -168,8 +171,28 @@ const avatarWrapper = document.getElementById("avatar-wrapper");
 let expressionTimer = null;
 let pendingWink = false;
 
+/* ================= COSTUMES DU JOUR (/admin) ================= */
+/* { animateur: { ferme, ouvert, reflexion, clindoeil, emerveille }, … } : le serveur choisit selon la saison. Un personnage
+   absent garde ses images d'origine ; une pose manquante est déjà remplacée par la pose fermée du même costume. */
+let costumes = {};
+function habiller(recus = {}) {
+  if (JSON.stringify(recus) === JSON.stringify(costumes)) return;
+  costumes = structuredClone(recus);
+  for (const nom of ["animateur", "professeur", "voyant"]) {
+    const c = costumes[nom];
+    Object.assign(personaSprites[nom], c ? { closed: c.ferme, open: c.ouvert } : SPRITES_ORIGINE[nom]); /* « jeux » partage celui de l'Animateur */
+    for (const src of new Set(c ? Object.values(c) : [])) preloadedSprites.push(Object.assign(new Image(), { src }));
+  }
+  if (!mouthTimer && !mouthFrame && !expressionTimer) djinnImg.src = currentClosedSprite();
+}
+
 /* Repli automatique : si une image est manquante, on retombe sur le sprite fermé du persona actif */
 djinnImg.addEventListener("error", () => {
+  const nom = currentPersona === "jeux" ? "animateur" : currentPersona;
+  if (costumes[nom] && djinnImg.src === new URL(costumes[nom].ferme, location.href).href) { /* le costume lui-même manque */
+    delete costumes[nom];
+    Object.assign(personaSprites[nom], SPRITES_ORIGINE[nom]);
+  }
   const fallback = currentClosedSprite();
   const fallbackAbsolute = new URL(fallback, window.location.href).href;
   if (djinnImg.src !== fallback && djinnImg.src !== fallbackAbsolute) {
@@ -1081,6 +1104,7 @@ async function sendChatMessage(text, bouton = false) {
 
 chatForm.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (Date.now() < correctionJusque) return; /* second toucher sur « Corriger », déjà remplacé par « Envoyer » */
   const msg = chatInput.value.trim();
   if (!msg) return;
   chatInput.value = "";
@@ -1116,6 +1140,7 @@ let dictee = null;
 let etatDictee = ""; /* « », « ecoute » ou « transcrit » */
 const RELECTURE_S = 3; /* si /admin ne répond pas : le client relit ce que le Djinn a compris avant que la question ne parte */
 let envoiDictee = null; /* { texte, minuterie } pendant cette relecture */
+let correctionJusque = 0;
 
 /* « Une envie ? Dites-le (micro) ou tapez-le (clavier) » : les pictogrammes sont dans la phrase */
 function peindreAmorce() {
@@ -1181,7 +1206,7 @@ function abandonnerEnvoi() {
   if (!envoiDictee) return;
   clearInterval(envoiDictee.minuterie);
   envoiDictee = null;
-  chatForm.classList.remove("relecture", "sans-delai");
+  chatForm.classList.remove("relecture", "sans-delai", "suspendu");
   btnCorriger.classList.add("hidden");
   ecrire(libelleEnvoi, "Envoyer");
   btnEnvoyer.setAttribute("aria-label", tr("Envoyer"));
@@ -1192,9 +1217,18 @@ function corrigerEnvoi() {
   abandonnerEnvoi();
   ecrireBulle("Corrigez votre phrase, puis touchez Envoyer.");
 }
+/* Dès que le doigt se pose, le compte à rebours s'arrête : sinon la phrase pouvait partir, et le champ se vider, avant que
+   le doigt ne se relève. Le doigt glisse ailleurs ? Rien ne part : les deux boutons restent. */
+btnCorriger.addEventListener("pointerdown", () => {
+  if (!envoiDictee) return;
+  clearInterval(envoiDictee.minuterie);
+  chatForm.classList.add("suspendu");
+});
 btnCorriger.addEventListener("click", () => {
+  correctionJusque = Date.now() + 500;
   corrigerEnvoi();
   chatInput.focus();
+  chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
   navigator.virtualKeyboard?.show();
 });
 ["pointerdown", "focus", "input"].forEach((type) => chatInput.addEventListener(type, corrigerEnvoi));
@@ -1381,7 +1415,11 @@ function appliquerReglages() {
   infosRecues = null;
   changerAccueils(infosBoutique.accueils);
   peindreCoordonnees();
-  if (!premiere) Jeux.actualiser(); /* jeux, formules, cartes, moyens de paiement */
+  poserTransition(infosBoutique.transition);
+  habiller(infosBoutique.costumes);
+  if (premiere) return;
+  Jeux.actualiser(); /* jeux, formules, cartes, moyens de paiement */
+  loadPosters();
 }
 
 async function verifierReglages() {
@@ -1389,7 +1427,8 @@ async function verifierReglages() {
     const res = await fetch("/api/boutique");
     if (!res.ok) throw new Error(`statut ${res.status}`);
     const recues = await res.json();
-    infosRecues = recues.version === infosBoutique?.version ? null : recues;
+    /* Tout est comparé, pas seulement la version : un costume de saison change à minuit sans qu'aucun réglage ne bouge */
+    infosRecues = JSON.stringify(recues) === JSON.stringify(infosBoutique) ? null : recues;
   } catch (err) {
     console.warn("Réglages de la boutique indisponibles :", err.message);
   }
@@ -1406,6 +1445,64 @@ Langue.surChangement(() => {
   chatHistory = question.avant;
   sendChatMessage(question.text);
 });
+
+/* ================= STYLE DES TRANSITIONS ================= */
+/* Réglé dans /admin, ou ici par l'icône aux curseurs, derrière le code de l'équipe. Les styles sont dans transitions.css. */
+const TRANSITIONS = {
+  celeste: ["Fondu céleste", "Les écrans montent en douceur, les cartes s'éventent et se retournent."],
+  glissement: ["Glissement doux", "Écrans et cartes arrivent de la droite."],
+  grimoire: ["Ouverture grimoire", "Tout s'ouvre comme une page qu'on tourne."],
+  aucune: ["Aucune", "Affichage immédiat, le plus léger pour la tablette."]
+};
+const reglagesDialog = document.getElementById("reglages-dialog");
+const etatReglages = document.getElementById("reglages-etat");
+let accesReglages = null; /* jeton d'un quart d'heure, oublié à la fermeture */
+const poserTransition = (style) => { document.documentElement.dataset.transition = TRANSITIONS[style] ? style : "celeste"; };
+
+function peindreStyles() {
+  document.getElementById("styles").replaceChildren(...Object.entries(TRANSITIONS).map(([style, [nom, effet]]) => {
+    const b = Object.assign(document.createElement("button"), { type: "button" });
+    b.append(ecrire(document.createElement("b"), nom), ecrire(document.createElement("small"), effet));
+    b.setAttribute("aria-pressed", String(document.documentElement.dataset.transition === style));
+    b.addEventListener("click", () => choisirTransition(style));
+    return b;
+  }));
+}
+
+/* La fenêtre rejoue aussitôt l'effet choisi ; si l'enregistrement échoue, l'ancien style revient */
+let demandeStyle = 0;
+async function choisirTransition(style) {
+  const demande = ++demandeStyle, avant = infosBoutique?.transition;
+  poserTransition(style);
+  reglagesDialog.style.animation = "none";
+  void reglagesDialog.offsetWidth;
+  reglagesDialog.style.animation = "";
+  peindreStyles();
+  ecrire(etatReglages, "Enregistrement…");
+  let message = "Connexion impossible. Réessayez.";
+  try {
+    const res = await fetch("/api/borne/reglages", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jeton: accesReglages, transition: style }) });
+    if (demande !== demandeStyle) return;
+    if (res.ok) {
+      if (infosBoutique) infosBoutique.transition = style;
+      ecrire(etatReglages, "Enregistré. Toute la borne utilise ce style.");
+      return;
+    }
+    if (res.status === 401) message = "Saisissez de nouveau le code de l'équipe.";
+  } catch { /* hors ligne */ }
+  if (demande !== demandeStyle) return;
+  poserTransition(avant);
+  peindreStyles();
+  ecrire(etatReglages, message);
+}
+document.getElementById("btn-reglages").addEventListener("click", () => Jeux.demanderCode("/api/borne/reglages", () => ({}), ({ jeton }) => {
+  accesReglages = jeton;
+  peindreStyles();
+  ecrire(etatReglages, matchMedia("(prefers-reduced-motion: reduce)").matches ? "Cette tablette demande de réduire les animations : aucun style ne se verra." : "");
+  reglagesDialog.showModal();
+}));
+document.getElementById("reglages-fermer").addEventListener("click", () => reglagesDialog.close());
+reglagesDialog.addEventListener("close", () => { accesReglages = null; });
 
 /* ================= CLIENT SUIVANT : PLUS AUCUNE TRACE ================= */
 function clientSuivant() {

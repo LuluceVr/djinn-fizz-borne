@@ -7,6 +7,7 @@ import { empreinte } from "./jetons.mjs";
    L'essai est inscrit AVANT la vérification du code : en envoyer cent d'un coup ne sert à rien. */
 const CAISSE = "essais-code";
 export const ADMIN = "essais-admin";
+export const REGLAGES = "essais-reglages"; /* icône de réglages de la borne : des clients curieux n'y bloquent pas la caisse */
 const MINUTES = 15;
 const PAR_CONNEXION = 5;
 const EN_TOUT = 30;
@@ -27,5 +28,5 @@ export async function inscrireEssai(adresse, nom = CAISSE) {
 }
 
 export async function effacerEssais() {
-  for (const nom of [CAISSE, ADMIN]) await Promise.all((await clesPerimees(nom)).map((cle) => magasin(nom).delete(cle)));
+  for (const nom of [CAISSE, ADMIN, REGLAGES]) await Promise.all((await clesPerimees(nom)).map((cle) => magasin(nom).delete(cle)));
 }

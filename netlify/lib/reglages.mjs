@@ -2,6 +2,7 @@
    borne en reçoit. Une colonne vide ou absente reprend la valeur d'ici : la borne fonctionne même sans elle. */
 export const PERSONNAGES_ACCUEIL = ["animateur", "jeux", "professeur", "voyant"];
 const LANGUES = ["fr", "en", "es"];
+export const TRANSITIONS = ["celeste", "glissement", "grimoire", "aucune"]; /* styles dessinés dans public/transitions.css */
 export const AVERTISSEMENT_S = 30; /* compte à rebours affiché avant l'effacement, compris dans les délais ci-dessous */
 
 const DEFAUTS = {
@@ -10,6 +11,7 @@ const DEFAUTS = {
   code_caisse_actif: true,
   tpe_solo_actif: false,
   coffret_anime: true,
+  transition_ecrans: "celeste",
   relecture_s: 3,
   inactivite_s: 210,
   inactivite_payee_s: 450,
@@ -43,6 +45,7 @@ const CONTROLES = {
   code_caisse_actif: oui,
   tpe_solo_actif: oui,
   coffret_anime: oui,
+  transition_ecrans: (v) => (TRANSITIONS.includes(v) ? v : erreur("Choisissez un style de la liste.")),
   relecture_s: entier(0, 15),
   inactivite_s: delai(90, 900),
   inactivite_payee_s: delai(180, 1800),
@@ -109,6 +112,7 @@ export function pourLaBorne(reglages) {
     horaires: { fr: r.horaires.trim(), en: r.horaires_en.trim() || r.horaires.trim(), es: r.horaires_es.trim() || r.horaires.trim() },
     accueils: r.accueils,
     relecture: r.relecture_s,
+    transition: r.transition_ecrans,
     inactivite: { visite: r.inactivite_s, payee: r.inactivite_payee_s, avertissement: AVERTISSEMENT_S }
   };
 }

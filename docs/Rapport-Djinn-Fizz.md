@@ -109,6 +109,7 @@ La voix du Djinn est payante : elle est coupée par défaut. La dictée au micro
 1. **Tester le téléphone de l'équipe** en boutique, avec un vrai paiement.
 2. **Associer le lecteur SumUp Solo** dans `/admin`, puis faire un vrai paiement dessus.
 3. **Faire confirmer les taux de TVA** par le comptable, formule par formule.
+4. **Envoyer vos visuels** dans `/admin`, onglet « Visuels » : coffrets, costumes du Djinn et affiches du Studio.
 
 **Deux décisions à prendre**
 

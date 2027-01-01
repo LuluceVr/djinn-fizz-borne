@@ -1,0 +1,51 @@
+/* Apparition des écrans et des cartes, au style choisi dans /admin ou sur la borne (« transition_ecrans »).
+   Le style est sur <html data-transition>. Seuls opacity et transform bougent, une fois, sans flou.
+   Les blocs visés ici n'en contiennent jamais un autre : deux mouvements ne s'additionnent pas. */
+:root { --entree: none; --entree-carte: none; }
+[data-transition="celeste"] { --entree: entre-celeste 0.5s ease-out; }
+[data-transition="glissement"] { --entree: entre-glissement 0.42s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-transition="grimoire"] { --entree: entre-grimoire 0.6s cubic-bezier(0.2, 0.7, 0.25, 1); }
+.porte, .step-box, .ecran:not([data-ecran="carte"]), #consigne-envies, #envies, .produits, #consigne-signes, #signes, .oracle, .voile, dialog[open] { animation: var(--entree); }
+[data-transition="grimoire"] :is(.porte, .step-box, .ecran, #envies, .produits, #signes, .oracle, .voile, dialog) { transform-origin: 0 50%; }
+@keyframes entre-celeste { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
+@keyframes entre-glissement { from { opacity: 0; transform: translateX(44px); } }
+@keyframes entre-grimoire { from { opacity: 0; transform: perspective(1500px) rotateY(-24deg); } }
+html:not([data-transition="aucune"]) dialog[open]::backdrop { animation: voile-fond 0.35s ease-out; }
+@keyframes voile-fond { from { opacity: 0; } }
+
+/* ================= CARTE TIRÉE ================= */
+/* Le fondu est sur la scène : posé sur la carte, il aplatirait la 3D et montrerait le texte à l'envers au lieu du dos. */
+/* Fondu céleste : les cartes s'éventent, puis celle du dessus se retourne */
+[data-transition="celeste"] .donne { animation: voile-fond 0.35s ease-out; }
+[data-transition="celeste"] .donne .carte { animation: retourne 1.25s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+[data-transition="celeste"] .donne .eventail { animation: evente 1s ease-out both; }
+[data-transition="celeste"] .donne .carte-cote { animation: voile-fond 0.3s ease-out 0.8s both; }
+/* Glissement doux : la carte arrive de la droite */
+[data-transition="glissement"] .donne { animation: glisse-carte 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes glisse-carte { from { opacity: 0; transform: translateX(22%); } }
+/* Ouverture grimoire : la carte tourne comme une page, autour de son bord gauche */
+[data-transition="grimoire"] .donne { animation: voile-fond 0.25s ease-out; }
+[data-transition="grimoire"] .donne .carte { transform-origin: 0 50%; animation: tourne-page 0.95s cubic-bezier(0.3, 0.6, 0.25, 1) both; }
+[data-transition="grimoire"] .donne .carte-cote { animation: voile-fond 0.3s ease-out 0.6s both; }
+@keyframes tourne-page { from { transform: rotateY(-125deg); } }
+.eventail { inset: 4% 8%; opacity: 0; transform-origin: 50% 110%; }
+.eventail:nth-child(1) { --a: -17deg; }
+.eventail:nth-child(2) { --a: 17deg; }
+.eventail:nth-child(3) { --a: -8deg; }
+@keyframes retourne { 0% { transform: translateY(12%) scale(0.72) rotateY(180deg); } 50% { transform: scale(0.76) rotateY(180deg); } 100% { transform: none; } }
+@keyframes evente { 0% { opacity: 0; transform: scale(0.76); } 35%, 60% { opacity: 1; transform: scale(0.76) rotate(var(--a)); } 100% { opacity: 0; transform: scale(0.76); } }
+
+/* ================= RÉGLAGES DE LA BORNE ================= */
+.styles { display: grid; gap: 8px; width: 100%; }
+.styles button { display: grid; gap: 2px; min-height: 60px; padding: 9px 16px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 12px; background: rgba(255, 255, 255, 0.08); text-align: left; }
+.styles b { font: 600 1.06rem/1.25 var(--serif); }
+.styles small { font-size: 0.88rem; color: var(--text-muted); }
+.styles [aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(245, 197, 66, 0.16); }
+.styles [aria-pressed="true"] b { color: var(--gold-light); }
+#reglages-dialog { width: min(92vw, 460px); }
+#reglages-etat { min-height: 1.5em; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-transition] { --entree: none; }
+  html[data-transition] :is(.donne, .donne .carte, .donne .eventail, .donne .carte-cote), html[data-transition] dialog[open]::backdrop { animation: none; }
+}

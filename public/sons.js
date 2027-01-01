@@ -34,7 +34,8 @@
   const partitions = {
     cartes: () => [0, 0.09, 0.18, 0.27].forEach(froissement),
     tintement: () => [1568, 2093, 2637].forEach((f, i) => note(f, 0.9, 0.09, { retard: i * 0.07 })),
-    tic: () => note(1100, 0.05, 0.07, { type: "square" }),
+    /* « tension », de 0 à 1 dans les dernières secondes : le bip monte et se raccourcit */
+    tic: (tension = 0) => note(1100 + 500 * tension, 0.05 - 0.015 * tension, 0.07 + 0.03 * tension, { type: "square" }),
     cran: () => note(620, 0.04, 0.05, { type: "triangle" }),
     gong: () => [98, 147, 233, 311].forEach((f, i) => note(f, 2.6 - i * 0.4, 0.22 / (i + 1), { attaque: 0.02 }))
   };
@@ -49,6 +50,6 @@
       if (oui) (ctx ||= new Contexte()).resume();
       else ctx?.suspend();
     },
-    jouer(nom) { if (actif && ctx) partitions[nom](); }
+    jouer(nom, valeur) { if (actif && ctx) partitions[nom](valeur); }
   };
 })(globalThis);

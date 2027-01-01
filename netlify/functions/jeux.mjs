@@ -11,7 +11,7 @@ export default async (req, context) => {
     const { cartes, reglages } = donnees;
     const jeux = jeuxOuverts(donnees);
     return Response.json({
-      jeux: jeux.map(publierJeu),
+      jeux: jeux.map((j) => publierJeu(j, donnees.medias)),
       formules: formulesEnVente(donnees).map((f) => publierFormule(f, donnees)),
       gratuites: Number(reglages.tours_gratuits) || 0,
       coffretAnime: completer(reglages).coffret_anime,

@@ -188,7 +188,7 @@ test("la page d'administration propose tous les réglages du serveur, et aucun a
   const { CHAMPS } = await import("../netlify/lib/reglages.mjs");
   const page = readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
   const formulaire = page.slice(page.indexOf('id="reglages"'), page.indexOf("</form>", page.indexOf('id="reglages"')));
-  const poses = [...formulaire.matchAll(/<input id="(\w+)"/g)].map((m) => m[1]);
+  const poses = [...formulaire.matchAll(/<(?:input|select) id="(\w+)"/g)].map((m) => m[1]);
   const aPart = CHAMPS.filter((c) => !poses.includes(c)); /* écrits par admin.js : mots d'accueil */
   assert.deepEqual(poses.filter((p) => !CHAMPS.includes(p)), []);
   assert.deepEqual(aPart, ["accueils"]);

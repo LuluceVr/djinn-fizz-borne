@@ -46,14 +46,18 @@
 .coffret-face svg { width: 27cqw; height: 27cqw; fill: none; stroke: url(#trait-or); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .coffret-face strong { position: absolute; top: 76.5%; width: 74%; font: 600 9cqw/1.15 var(--serif); text-wrap: balance; }
 .coffret-face i { position: absolute; bottom: 7.5%; font: italic 400 max(10px, 4.4cqw)/1 var(--serif); color: #e6d3a0; }
+/* Coffret sur mesure (/admin) : l'image remplace le dessin ; le nom du jeu reste au choix */
+.sur-mesure .coffret-face { background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.13) 34%, rgba(255, 255, 255, 0.04) 46%, transparent 47%), var(--visuel) center / cover no-repeat, #1a0f38; }
+.sur-mesure .coffret-face > :is(b, svg, i) { display: none; }
+.sur-mesure:not(.avec-titre) .coffret-face > strong { display: none; }
+.avec-titre .coffret-face > strong { top: auto; bottom: 7%; width: 88%; padding: 3cqw 4cqw; border-radius: 2cqw; background: rgba(11, 7, 20, 0.78); }
 .coffret-fiche { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 340px; }
 .coffret-fiche h2 { font-size: 1.7rem; }
 .coffret-infos { display: flex; flex-direction: column; gap: 6px; list-style: none; color: #ffe082; font-weight: 650; }
 /* Règle du jeu : une vraie carte 7:12, son bouton juste dessous, rien à faire défiler */
 .carte-dialogue { max-width: none; max-height: none; padding: 0; border: none; border-radius: 0; background: none; overflow: visible; --largeur: min(88vw, 430px, (100dvh - 156px) * 7 / 12); }
-.carte-dialogue .carte-place { position: relative; inset: auto; margin: 0; animation: pose-carte 0.35s ease-out; }
+.carte-dialogue .carte-place { position: relative; inset: auto; margin: 0; }
 .carte-dialogue .btn { min-width: 160px; }
-@keyframes pose-carte { from { opacity: 0; transform: translateY(6%) scale(0.9); } }
 #rejouer-acces { color: var(--gold-light); font-weight: 650; }
 /* Ouverture : 850 ms en tout (OUVERTURE_MS dans jeux.js) */
 .ouvre .couvercle { animation: coffret-couvercle 0.42s ease-out both; }
@@ -124,19 +128,7 @@
 
 /* ================= CARTE (dessin et sablier : carte.css) ================= */
 .carte-boutique { max-width: 220px; padding: 12px; border: 1px solid var(--border-gold); border-radius: 12px; background: rgba(14, 9, 32, 0.85); font-size: 0.95rem; line-height: 1.4; text-align: center; color: #fff0bc; }
-.eventail { inset: 4% 8%; opacity: 0; transform-origin: 50% 110%; }
-
-/* Le fondu est sur la scène : posé sur la carte, il aplatit la 3D et montre le texte à l'envers au lieu du dos */
-.donne { animation: parait 0.22s ease-out; }
-@keyframes parait { from { opacity: 0; } }
-.donne .carte-cote { animation: parait 0.3s ease-out 0.8s both; }
-.donne .carte { animation: retourne 1.25s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
-@keyframes retourne { 0% { transform: translateY(12%) scale(0.72) rotateY(180deg); } 50% { transform: scale(0.76) rotateY(180deg); } 100% { transform: none; } }
-.donne .eventail { animation: evente 1s ease-out both; }
-.donne .eventail:nth-child(1) { --a: -17deg; }
-.donne .eventail:nth-child(2) { --a: 17deg; }
-.donne .eventail:nth-child(3) { --a: -8deg; }
-@keyframes evente { 0% { opacity: 0; transform: scale(0.76); } 35%, 60% { opacity: 1; transform: scale(0.76) rotate(var(--a)); } 100% { opacity: 0; transform: scale(0.76); } }
+/* Arrivée de la carte : transitions.css */
 .eclat { position: absolute; inset: -16px -20px; z-index: 6; opacity: 0; pointer-events: none; background: radial-gradient(circle, rgba(255, 224, 130, 0.9), rgba(245, 197, 66, 0.25) 70%, transparent); }
 .eclat.vif { animation: eclat 0.9s ease-out; }
 @keyframes eclat { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
@@ -160,8 +152,7 @@
 [data-ecran="bal"] h2 { font-size: 1.8rem; }
 
 /* ================= VOILE ================= */
-.voile { position: absolute; inset: -16px -20px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 20px; overflow-y: auto; background: rgba(11, 7, 20, 0.96); text-align: center; animation: tombe 0.5s ease-out; }
-@keyframes tombe { from { opacity: 0; } }
+.voile { position: absolute; inset: -16px -20px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 20px; overflow-y: auto; background: rgba(11, 7, 20, 0.96); text-align: center; }
 .voile > * { flex-shrink: 0; }
 .voile h2 { font-size: 1.5rem; }
 .voile ul { display: flex; flex-direction: column; gap: 12px; max-width: 30rem; list-style: none; text-align: left; line-height: 1.4; }
@@ -273,7 +264,4 @@
   .pave .btn { min-height: 46px; }
   #caisse-dialog, #pay-dialog { padding: 18px 28px; gap: 10px; }
   [data-ecran="noms"] .btn { min-height: 44px; padding: 6px 18px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .donne, .donne .carte, .donne .eventail, .voile, .carte-dialogue .carte-place { animation: none; }
 }

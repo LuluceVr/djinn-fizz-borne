@@ -81,6 +81,16 @@ La clé de signature de l'administration est dérivée par HKDF-SHA-256 :
 
 L'image passe donc par Netlify. C'est un changement par rapport au plan précédent, qui l'envoyait directement à Supabase.
 
+**Fait à l'étape 4.** L'espace privé s'appelle `visuels`. La borne reçoit ses images par l'adresse `/visuels/…` du site, jamais par Supabase. Une image envoyée puis abandonnée est effacée la nuit suivante, après un jour.
+
+| Visuel | Taille finale | Taille minimale |
+|:--|:--|:--|
+| Coffret | 840 × 1440 px, recadré en 7:12 | 350 × 600 px |
+| Costume | 760 × 760 px, transparence gardée | 400 × 400 px |
+| Affiche | 1800 × 2400 px au plus, proportions gardées | 500 × 600 px |
+
+**Costumes.** Deux poses obligatoires (bouche fermée, bouche ouverte) et trois facultatives. Une saison se règle en jour et mois, valable chaque année, à l'heure de Paris. Un costume de saison passe avant un costume permanent.
+
 ## 5. Base de données simplifiée
 
 Trois nouvelles tables au lieu de huit.
@@ -89,12 +99,12 @@ Trois nouvelles tables au lieu de huit.
 |:--|:--|
 | `jeux` (nouvelle) | Titre, accroche, règles, mécanique et ses réglages, joueurs min/max, coffret, ordre, actif |
 | `formules` (nouvelle) | Titre, prix, cartes offertes, jeux ouverts, active |
-| `medias` (nouvelle) | Tous les visuels : coffrets, affiches, logo, costumes. Usage, personnage, pose, dates de saison, actif |
+| `medias` (nouvelle) | Coffrets, affiches et costumes, une ligne chacun avec toutes ses poses. Usage, personnage, dates de saison, ordre, actif |
 | `cartes_jeux` (complétée) | Paquet, active, « téléphone seulement », « jouable en groupe », texte et article en anglais et en espagnol |
-| `config_djinn` (complétée) | Enseigne, adresse, horaires (en trois langues), services, personnalités, code caisse, délais, animation du coffret, numéro de version |
+| `config_djinn` (complétée) | Enseigne, adresse, horaires (en trois langues), services, personnalités, code caisse, délais, animation du coffret, style des transitions, numéro de version |
 | `guides_experts` (inchangée) | Guides produits |
 
-- `jeux`, `formules` et `medias` seront créées aux étapes 3 et 4, avec le code qui les lit.
+- `jeux` et `formules` ont été créées à l'étape 3, `medias` à l'étape 4, avec le code qui les lit.
 - Le journal des modifications est retiré du périmètre.
 - RLS activé partout, sans accès public. Les droits inutiles des rôles publics sont retirés.
 
@@ -112,7 +122,7 @@ Si un texte français change, sa traduction du code n'est plus affichée : la ca
 |:--|:--|
 | Jeux et cartes (fait) | Jeux, règles, cinq mécaniques, cartes à l'unité. 156 caractères au plus. Anglais et espagnol proposés par l'IA à la demande, puis relus. L'import par lot ou en CSV n'est pas fait. |
 | Formules (fait) | De 1 à 100 €, en HT ou en TTC, avec un taux de TVA. Un jeu gratuit se règle sur le jeu. |
-| Visuels | Coffrets, costumes, affiches, animation du coffret oui ou non |
+| Visuels (fait) | Coffrets, costumes, affiches. L'animation du coffret et le style des transitions sont dans « Réglages », rubrique « Apparence ». |
 | Boutique | Enseigne, logo, coordonnées, horaires, services |
 | Cerveau du Djinn | Personnalités, guides, zone d'essai. Jeux et tarifs repris du catalogue. |
 | Réglages | Code caisse, délais d'inactivité, moyens de paiement |
@@ -127,7 +137,7 @@ Le tchat a reçu une limite d'appels et un contrôle de l'historique à l'étape
 |:--|:--|:--|
 | 2 (fait) | Base, connexion `/admin`, réglages, propagation, bouton de transfert, verrouillage | Connexion, changement du mot de passe pendant une partie payée |
 | 3 (fait) | Jeux, cartes, formules, TVA, lecteur Solo, tirage vérifié | Un vrai paiement, puis une partie complète |
-| 4 | Images, coffrets, costumes, affiches, marque | Vos visuels, puis un faux fichier image refusé |
+| 4 (fait, sauf la marque) | Images, coffrets, costumes, affiches, style des transitions. Le logo et l'enseigne restent à faire. | Vos visuels, puis un faux fichier image refusé |
 | 5 | Cerveau du Djinn | Une série de questions types |
 
 Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 126 mm, et marge de sécurité) reste un chantier séparé, avec l'export PDF.
@@ -138,7 +148,8 @@ Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 1
 |:--|:--|
 | Partie payée non transférée | Expiration définitive sur la borne à 7 min 30. Ni réouverture, ni fiche côté serveur. |
 | Base de test | Pas de second projet Supabase. Réglages en brouillon, visibles seulement dans les aperçus Netlify, et sauvegarde avant chaque migration (schéma `sauvegarde`). |
-| Dictée | Phrase affichée, puis envoi après un délai réglable dans `/admin` (3 secondes au départ). À 0, rien ne part sans « Oui, c'est ça ». « Corriger », un toucher du champ ou un changement de drapeau annule l'envoi. |
+| Dictée | Phrase affichée, puis envoi après un délai réglable dans `/admin` (3 secondes au départ). À 0, rien ne part sans « Oui, c'est ça ». « Corriger », un toucher du champ ou un changement de drapeau annule l'envoi, et la phrase reste dans le champ. |
+| Transitions | Quatre styles : Fondu céleste (au départ), Glissement doux, Ouverture grimoire, Aucune. Réglables dans `/admin`, et sur la borne par l'icône aux curseurs, avec le code caisse. |
 | Limites anti-abus | Dictée, questions et voix : par minute, par heure et par jour. Réglables dans `/admin`. |
 | Tirages | Formule vérifiée par le serveur **à chaque tirage**. |
 
@@ -146,4 +157,4 @@ Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 1
 
 **Compteurs indisponibles.** Si les compteurs anti-abus ne répondent plus, la dictée et la voix sont bloquées, et le tchat garde 20 questions par heure et par serveur en marche.
 
-**Enregistrements du catalogue.** Jeux, formules, taux et cartes changent tout de suite, sans brouillon : une ligne en préparation reste masquée. Rien ne se supprime.
+**Enregistrements du catalogue.** Jeux, formules, taux et cartes changent tout de suite, sans brouillon : une ligne en préparation reste masquée. Rien ne se supprime, sauf un visuel envoyé, masqué et inutilisé. Le style choisi sur la borne agit aussi tout de suite, même depuis un aperçu.
