@@ -1,5 +1,7 @@
 import { boutique } from "../lib/cartes.mjs";
 import { LANGUES, devinerLangue, langueValide } from "../lib/langues.mjs";
+import { permis } from "../lib/quotas.mjs";
+import { completer } from "../lib/reglages.mjs";
 
 const POPPERS_WARNING = "⚠️ Contre-indication absolue : ne jamais associer les poppers à un traitement contre les troubles de l'érection (Viagra, Cialis, Levitra) ni à un médicament cardiovasculaire ou hypotenseur, risque grave de chute de tension.";
 
@@ -146,7 +148,15 @@ async function synthesizeSpeech(text, persona, apiKey) {
   }
 }
 
-export default async (req) => {
+/* L'historique vient du navigateur : seuls les derniers échanges du client et du Djinn sont gardés, raccourcis.
+   Sans ce contrôle, n'importe qui pourrait glisser ses propres consignes, ou des pages entières à nos frais. */
+const MESSAGE_MAX = 500; /* comme le champ de saisie */
+const REPONSE_MAX = 2500;
+export const nettoyerHistorique = (recu) => (Array.isArray(recu) ? recu : []).slice(-8)
+  .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim())
+  .map(({ role, content }) => ({ role, content: content.slice(0, role === "user" ? MESSAGE_MAX : REPONSE_MAX) }));
+
+export default async (req, context) => {
   if (req.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405 });
   }
@@ -159,9 +169,9 @@ export default async (req) => {
   }
 
   const persona = payload?.persona;
-  const message = typeof payload?.message === "string" ? payload.message.trim() : "";
-  const history = Array.isArray(payload?.history) ? payload.history : [];
-  const precedents = history.slice(-8).filter((m) => m?.role === "user" && typeof m.content === "string").map((m) => m.content).reverse();
+  const message = typeof payload?.message === "string" ? payload.message.trim().slice(0, MESSAGE_MAX) : "";
+  const history = nettoyerHistorique(payload?.history);
+  const precedents = history.filter((m) => m.role === "user").map((m) => m.content).reverse();
   const devinee = payload?.langueChoisie === true ? null : devinerLangue([message, ...precedents]);
   const fixee = devinee !== "autre";
   const langue = fixee && devinee ? devinee : langueValide(payload?.langue);
@@ -186,6 +196,11 @@ export default async (req) => {
     return Response.json({ error }, { status: 500 });
   }
 
+  const limites = completer(await boutique().then((b) => b.reglages, () => null));
+  if (!await permis("tchat", limites.questions_par_heure, context?.ip)) {
+    return Response.json({ error: "Trop de questions pour l'instant." }, { status: 429 });
+  }
+
   try {
     const chatResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -197,7 +212,7 @@ export default async (req) => {
         model: "openai/gpt-4o-mini",
         messages: [
           { role: "system", content: await consignes(persona, langue, fixee) },
-          ...history.slice(-8),
+          ...history,
           { role: "user", content: message },
           { role: "system", content: rappelLangue(langue, fixee) }
         ],
@@ -208,16 +223,26 @@ export default async (req) => {
 
     if (!chatResponse.ok) {
       const errText = await chatResponse.text();
-      return Response.json({ error: "Erreur OpenRouter: " + errText }, { status: 500 });
+      console.error("OpenRouter, statut", chatResponse.status, errText.slice(0, 300));
+      return Response.json({ error: "Le Djinn est momentanément indisponible." }, { status: 502 });
     }
 
     const chatData = await chatResponse.json();
     const answer = chatData.choices?.[0]?.message?.content?.trim() || SANS_REPONSE[langue];
     const reply = ensurePoppersWarning(persona, message, answer, langue);
-    const audioBase64 = voiceRequested && openaiKey ? await synthesizeSpeech(reply, persona, openaiKey) : null;
+    /* Au-delà de la limite, le Djinn continue de répondre par écrit */
+    const parler = voiceRequested && openaiKey && await permis("voix", limites.voix_par_heure, context?.ip);
+    const audioBase64 = parler ? await synthesizeSpeech(reply, persona, openaiKey) : null;
 
     return Response.json({ reply, audioBase64 });
   } catch (err) {
-    return Response.json({ error: err.message }, { status: 500 });
+    console.error("Tchat indisponible :", err.message);
+    return Response.json({ error: "Le Djinn est momentanément indisponible." }, { status: 502 });
   }
+};
+
+/* Chaque réponse est facturée : limite par minute ici, par heure et par jour dans quotas.mjs. */
+export const config = {
+  path: "/api/chat",
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] }
 };

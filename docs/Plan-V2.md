@@ -1,6 +1,6 @@
-# Djinn Fizz V2 : plan révisé des étapes 2 à 5
+# Djinn Fizz V2 : plan des étapes 2 à 5
 
-Révision du 1er janvier 2027. L'étape 1 est en ligne et attend votre recette sur la vraie tablette, un vrai iPhone et avec un vrai paiement. Les étapes 2 à 5 ne commencent qu'après votre accord sur ce document.
+Révision du 1er janvier 2027, après vos arbitrages. L'étape 2 est réalisée et attend votre recette. Les étapes 3 à 5 restent à faire.
 
 ## 1. Transfert sur le téléphone et inactivité
 
@@ -10,7 +10,7 @@ Le bouton actuel, « Sur mon téléphone », prend ce nom. Il reste visible pend
 
 ### Une seule échéance, fixée au paiement
 
-| | Aujourd'hui | V2 |
+| | Avant l'étape 2 | V2 |
 |:--|:--|:--|
 | Échéance payée | 24 h à partir du paiement | Identique, inscrite une fois pour toutes |
 | Transfert sur téléphone | Ne prolonge rien | Ne prolonge rien |
@@ -18,9 +18,7 @@ Le bouton actuel, « Sur mon téléphone », prend ce nom. Il reste visible pend
 | Mains de Soirée données par un téléphone | Alignées sur l'échéance payée (étape 1) | Identique |
 | Partie ouverte sur la borne | 3 h au plus | Identique, sans jamais dépasser l'échéance payée |
 
-Avec un QR code SumUp, il existe aujourd'hui deux échéances proches. Le téléphone qui a payé compte 24 h depuis l'affichage du QR code de paiement. Le QR code « Emportez vos cartes » de la borne compte 24 h depuis la confirmation. Je propose une seule échéance, fixée à la confirmation du paiement.
-
-Les écrans affichent désormais le jour et l'heure de fin, lus dans le jeton signé, au lieu de « 24 heures ».
+Avant le paiement, l'écran annonce la durée vendue (« Accès 24 h sur votre téléphone »). Après, il affiche le jour et l'heure de fin, lus dans le jeton signé.
 
 ### Verrouillage après 7 min 30
 
@@ -29,15 +27,13 @@ Les écrans affichent désormais le jour et l'heure de fin, lus dans le jeton si
 
 ### Session payée mais non transférée
 
-**La perte est définitive sur la borne, mais pas pour le client : l'accès se récupère côté serveur.**
+**Décision : expiration définitive sur la borne.** Aucune fiche n'est gardée côté serveur, et l'équipe ne peut pas rouvrir la partie. Le bouton « Continuer sur mon téléphone » et le QR code affiché pendant les 30 dernières secondes suffisent au client pour emporter ses cartes, avec la même échéance.
 
-- Au paiement, le serveur garde une fiche : numéro de session, formule, échéance, moyen de paiement, référence SumUp. Aucun nom, aucun numéro de téléphone, aucune carte jouée. La fiche est effacée à l'échéance ; seul le journal des réouvertures reste plus longtemps (partie 8).
-- La borne affiche un **numéro de partie** à 4 chiffres après le paiement. Il ne donne aucun droit à lui seul.
-- L'équipe ouvre la page `/caisse` de son téléphone, retrouve la partie et touche « Rouvrir ». Elle obtient un QR code pour le client.
-- L'accès rouvert garde **la même formule et la même échéance**. Chaque réouverture est notée dans la fiche, pour repérer un abus.
-- Un client qui a payé par QR code SumUp peut aussi rouvrir la page de retour du paiement sur son téléphone. Cela fonctionne déjà.
+Un client qui a payé par QR code SumUp garde aussi la page de retour du paiement sur son téléphone.
 
-Passé l'échéance, l'accès est perdu définitivement.
+### Ce qui reste à aligner à l'étape 3
+
+Avec un QR code SumUp, le téléphone qui a payé compte 24 h depuis l'affichage du QR code, et la borne depuis la confirmation : au plus 10 minutes d'écart. Cela se corrige avec l'identifiant de formule, dans le même jeton.
 
 ## 2. Sécurité de /admin
 
@@ -98,11 +94,11 @@ Trois nouvelles tables au lieu de huit.
 | `config_djinn` (complétée) | Enseigne, adresse, horaires (en trois langues), services, personnalités, code caisse, délais, animation du coffret, numéro de version |
 | `guides_experts` (inchangée) | Guides produits |
 
-- Les fiches de session payée vont dans le stockage temporaire déjà utilisé pour les photos et la caisse. Il sait effacer ce qui est périmé.
+- `jeux`, `formules` et `medias` seront créées aux étapes 3 et 4, avec le code qui les lit.
 - Le journal des modifications est retiré du périmètre.
 - RLS activé partout, sans accès public. Les droits inutiles des rôles publics sont retirés.
 
-**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie : le client lit un texte relu, sans attente, sans coût et même hors ligne. Elles sont aujourd'hui dans le code. **Décision du 1er janvier 2027 :** des colonnes anglaises et espagnoles sont ajoutées à `cartes_jeux` et pré-remplies avec la migration de l'étape 2, puis modifiables dans `/admin` à l'étape 3. Le script `sources/cartes/colonnes-traductions.sql` est prêt et **non exécuté**. Il remplit 124 cartes sur 125 : la n° 68 (poppers) n'est jamais jouée. Une carte dont le français a changé d'ici là reste vide et apparaît dans la liste finale du script. Une colonne remplie passe avant le code.
+**Traductions des cartes.** Elles sont écrites et enregistrées, jamais produites pendant la partie. Depuis l'étape 2, elles sont dans `cartes_jeux` pour 124 cartes sur 125 : la n° 68 (poppers) n'est jamais jouée. Elles deviendront modifiables dans `/admin` à l'étape 3.
 
 Si un texte français change, sa traduction du code n'est plus affichée : la carte reste en français jusqu'à la nouvelle traduction. Une traduction enregistrée dans Supabase n'a pas cette protection : `/admin` devra signaler celles à revoir.
 
@@ -123,46 +119,27 @@ Si un texte français change, sa traduction du code n'est plus affichée : la ca
 
 **Non modifiables :** le rappel de sécurité sur les poppers et leur exclusion des cartes, la mention « Image créée par IA » du sceau, la signature A²i.
 
-Le tchat reçoit une limite d'appels et un contrôle de l'historique avant d'accueillir vos informations.
+Le tchat a reçu une limite d'appels et un contrôle de l'historique à l'étape 2.
 
 ## 7. Étapes
 
 | Étape | Livré | Recette |
 |:--|:--|:--|
-| 2 | Base, connexion `/admin`, réglages, propagation, bouton de transfert, verrouillage | Connexion, changement du mot de passe pendant une partie payée |
-| 3 | Jeux, cartes, formules, tirage vérifié, sessions récupérables | Un vrai paiement, puis une partie rouverte depuis `/caisse` |
+| 2 (fait) | Base, connexion `/admin`, réglages, propagation, bouton de transfert, verrouillage | Connexion, changement du mot de passe pendant une partie payée |
+| 3 | Jeux, cartes, formules, tirage vérifié | Un vrai paiement, puis une partie complète |
 | 4 | Images, coffrets, costumes, affiches, marque | Vos visuels, puis un faux fichier image refusé |
 | 5 | Cerveau du Djinn | Une série de questions types |
 
 Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 126 mm, et marge de sécurité) reste un chantier séparé, avec l'export PDF.
 
-## 8. Vos décisions
+## 8. Vos décisions du 1er janvier 2027
 
-Rien n'est commencé sur ces points.
+| Sujet | Décision |
+|:--|:--|
+| Partie payée non transférée | Expiration définitive sur la borne à 7 min 30. Ni réouverture, ni fiche côté serveur. |
+| Base de test | Pas de second projet Supabase. Réglages en brouillon, visibles seulement dans les aperçus Netlify, et sauvegarde avant chaque migration (schéma `sauvegarde`). |
+| Dictée | Phrase affichée, envoi après 3 secondes, « Corriger » ou un toucher du champ annule l'envoi. |
+| Limites anti-abus | Dictée, questions et voix : par minute, par heure et par jour. Réglables dans `/admin`. |
+| Tirages | Formule vérifiée par le serveur **à chaque tirage**. |
 
-### 1. Téléphone hors ligne
-
-La consigne de départ demande une vérification à chaque tirage. Le choix A s'en écarte sur le téléphone.
-
-| | A : vérifié au chargement | B : vérifié à chaque tirage |
-|:--|:--|:--|
-| Sans réseau | Le jeu continue jusqu'à l'échéance | Le jeu s'arrête |
-| Cartes dans le téléphone | Toutes, dès l'ouverture | Une par une |
-| Client qui bricole son téléphone | Peut garder les textes après l'échéance | Ne garde que les cartes déjà tirées |
-| Nouvelle distribution de Soirée | Toujours vérifiée | Toujours vérifiée |
-
-**Recommandation : B sur la borne, A sur le téléphone.** La borne est connectée et sert à tous les clients. Sur le téléphone, le risque se limite à des textes déjà payés, pour un jeu à 1,50 €. Si la consigne prime, B s'applique partout et la mention « même sans réseau » disparaît.
-
-### 2. Récupération par l'équipe
-
-Le numéro de partie à 4 chiffres sert à retrouver une partie, jamais à l'ouvrir. Si vous validez ce mécanisme :
-
-- **Authentification :** seul un téléphone connecté à `/caisse` peut rouvrir une partie. Changer le code caisse le déconnecte.
-- **Journal :** date, numéro de partie, formule, échéance et téléphone utilisé (numéro d'appareil). Aucune donnée sur le client. Conservation proposée : 30 jours.
-- **Limites :** trois réouvertures par partie, même formule, même échéance.
-
-Le code caisse est commun à l'équipe : le journal désigne un appareil, pas une personne.
-
-### 3. Base de test
-
-Aucun second projet Supabase n'est créé avant la validation de son coût.
+**Reste à préciser avant l'étape 3 :** vérifier chaque tirage s'applique-t-il aussi au téléphone ? Dans ce cas, le jeu s'y arrête sans réseau, et la mention « même sans réseau » disparaît. Sinon, le téléphone est vérifié au chargement des cartes et à chaque distribution de Soirée.

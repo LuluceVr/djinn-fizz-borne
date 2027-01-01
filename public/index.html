@@ -349,15 +349,17 @@
           <button type="button" class="saisie-btn" id="btn-clavier" aria-label="Écrire au clavier"><svg aria-hidden="true"><use href="#ico-clavier"/></svg></button>
           <input type="text" id="chat-input" maxlength="500" placeholder=" " aria-label="Votre message" autocomplete="off" enterkeyhint="send" />
           <span class="amorce" id="amorce" aria-hidden="true"></span>
+          <span class="jauge" aria-hidden="true"></span>
         </div>
-        <button type="submit" class="btn btn-primary" id="chat-send-btn" aria-label="Envoyer"><span>Envoyer</span><svg class="ico" aria-hidden="true"><use href="#ico-envoyer"/></svg></button>
+        <button type="button" class="btn hidden" id="btn-corriger">Corriger</button>
+        <button type="submit" class="btn btn-primary" id="chat-send-btn" aria-label="Envoyer"><b class="decompte" id="decompte" aria-hidden="true"></b><span>Envoyer</span><svg class="ico" aria-hidden="true"><use href="#ico-envoyer"/></svg></button>
       </form>
       <div class="chat-bar barre-jeux hidden" id="barre-jeux">
         <button type="button" class="btn" id="btn-menu-jeux"><svg class="ico" aria-hidden="true"><use href="#ico-retour"/></svg>Les&nbsp;jeux</button>
         <button type="button" class="btn" id="btn-rejouer"><svg class="ico" aria-hidden="true"><use href="#ico-recommencer"/></svg>Nouvelle partie</button>
         <button type="button" class="btn" id="btn-regles"><svg class="ico" aria-hidden="true"><use href="#ico-regles"/></svg>Règles</button>
         <button type="button" class="btn" id="btn-ambiance" role="switch" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#ico-musique"/></svg>Ambiance</button>
-        <button type="button" class="btn btn-primary hidden" id="btn-emporter"><svg class="ico" aria-hidden="true"><use href="#ico-mobile"/></svg>Sur mon téléphone</button>
+        <button type="button" class="btn btn-primary hidden" id="btn-emporter"><svg class="ico" aria-hidden="true"><use href="#ico-mobile"/></svg>Continuer sur mon téléphone</button>
       </div>
     </main>
   </div>
@@ -414,12 +416,17 @@
   <dialog id="idle-dialog" aria-labelledby="idle-title">
     <h2 id="idle-title">Toujours là ?</h2>
     <p class="muted">Par discrétion, l'écran s'efface dans <strong id="idle-count"></strong> secondes.</p>
+    <div class="idle-transfert hidden" id="idle-transfert">
+      <canvas id="idle-qr" role="img" aria-label="QR code du jeu complet sur téléphone"></canvas>
+      <p><strong>Votre partie est payée.</strong> Scannez pour la garder, sinon elle sera définitivement fermée.</p>
+    </div>
     <button type="button" class="btn btn-primary" id="idle-stay">Je continue</button>
   </dialog>
 
   <script src="vendor/qrcode-generator-2.0.4.js"></script>
   <script src="qr.js"></script>
   <script src="traductions.js"></script>
+  <script src="accueils.js"></script>
   <script src="langue.js"></script>
   <script src="borne.js"></script>
   <script src="sons.js"></script>

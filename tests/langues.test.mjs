@@ -24,7 +24,7 @@ test("chaque phrase écrite dans les deux pages est traduite", () => {
 });
 
 test("chaque phrase posée par les scripts est traduite", () => {
-  for (const f of ["borne.js", "jeux.js", "main.js", "carte.js"]) {
+  for (const f of ["accueils.js", "borne.js", "jeux.js", "main.js", "carte.js"]) {
     const code = lire(`public/${f}`).replace(/\/\*[\s\S]*?\*\//g, "").replace(/console\.\w+\(.*$/gm, "");
     for (const [, brut] of code.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
       const t = JSON.parse(`"${brut}"`);

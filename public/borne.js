@@ -833,19 +833,19 @@ lightbox.addEventListener("click", (e) => {
 const personaConfig = {
   animateur: {
     role: "L'Animateur Farceur",
-    welcome: "Bonsoir et bienvenue ! Je suis **Djinn Fizz**, le génie de vos envies. Que puis-je pour vous ?"
+    welcome: ACCUEILS.animateur
   },
   jeux: {
     role: "L'Animateur Farceur",
-    welcome: "Ah, on vient jouer ! Je distribue les cartes, vous fournissez les étincelles."
+    welcome: ACCUEILS.jeux
   },
   professeur: {
     role: "Le Professeur",
-    welcome: "Bienvenue dans mon salon feutré. Dites-moi ce qui vous ferait plaisir, en solo ou à deux, je vous guide avec tact."
+    welcome: ACCUEILS.professeur
   },
   voyant: {
     role: "L'Astrologue",
-    welcome: "Les astres s'alignent ce soir ! Touchez votre signe astrologique ou confiez-le-moi pour découvrir vos prédictions..."
+    welcome: ACCUEILS.voyant
   }
 };
 
@@ -879,6 +879,8 @@ modeBtns.forEach((btn) => {
     const mode = btn.dataset.mode;
     if (mode === currentPersona || generation) return; /* une affiche est en cours de création */
 
+    if (envoiDictee) chatInput.value = "";
+    abandonnerEnvoi();
     const quitteLaPose = !stepSelfie.classList.contains("hidden");
     annulerDictee();
     faireTaire();
@@ -903,6 +905,8 @@ let question = null; /* la dernière, avec l'échange qui la précède : un chan
 /* « bouton » : question toute prête, déjà dans la langue de l'écran. Le Djinn n'a pas à la deviner. */
 async function sendChatMessage(text, bouton = false) {
   if (!text.trim() || generation) return;
+  if (envoiDictee) chatInput.value = ""; /* une envie touchée pendant la relecture remplace la dictée */
+  abandonnerEnvoi();
   const demande = ++demandeTchat;
   const posee = question = { text, avant: [...chatHistory], reponse: null };
   ecrireBulle("Djinn Fizz consulte sa lampe…");
@@ -934,7 +938,7 @@ async function sendChatMessage(text, bouton = false) {
 
     const data = await res.json();
     if (demande !== demandeTchat) return;
-    if (!res.ok) throw new Error(data.error);
+    if (!res.ok) throw Object.assign(new Error(data.error), { statut: res.status });
     const reply = data.reply || "Abracadabra ! Répétez votre souhait ?";
     chatHistory.push({ role: "user", content: text });
     chatHistory.push({ role: "assistant", content: reply });
@@ -959,7 +963,8 @@ async function sendChatMessage(text, bouton = false) {
       if (demande !== demandeTchat) return;
       clearExpression();
       pendingWink = true;
-      speakText("Un léger nuage de fumée brouille la connexion. Réessayez dans un instant !");
+      speakText(err.statut === 429 ? "Que de questions ! Laissez ma lampe refroidir un moment, puis reprenons."
+        : "Un léger nuage de fumée brouille la connexion. Réessayez dans un instant !");
     }, waitErrMs);
   } finally {
     /* La réponse (ou l'erreur) est arrivée : on retire l'effet réflexion */
@@ -1001,6 +1006,8 @@ const microPossible = !!(navigator.mediaDevices?.getUserMedia && window.MediaRec
 const DICTEE_MAX_MS = 15000, SILENCE_MS = 1600, SANS_VOIX_MS = 6000, SEUIL_VOIX = 0.018;
 let dictee = null;
 let etatDictee = ""; /* « », « ecoute » ou « transcrit » */
+const ENVOI_S = 3; /* le client relit ce que le Djinn a compris avant que la question ne parte */
+let envoiDictee = null; /* { texte, minuterie } pendant ce compte à rebours */
 
 /* « Une envie ? Dites-le (micro) ou tapez-le (clavier) » : les pictogrammes sont dans la phrase */
 function peindreAmorce() {
@@ -1025,6 +1032,58 @@ function etatMicro(etat) {
   peindreAmorce();
 }
 
+/* La phrase comprise est dans le champ, et en entier dans la bulle. Sans geste du client, elle part au bout de 3 secondes. */
+const btnCorriger = document.getElementById("btn-corriger");
+const libelleEnvoi = document.querySelector("#chat-send-btn span");
+const btnEnvoyer = document.getElementById("chat-send-btn");
+const decompte = document.getElementById("decompte");
+const bulleComprise = (texte) => ecrireBulle(tr("J'ai compris : « {texte} »", { texte }));
+
+function annoncerEnvoi(texte) {
+  abandonnerEnvoi();
+  faireTaire();
+  chatInput.value = texte;
+  bulleComprise(texte);
+  const fin = Date.now() + ENVOI_S * 1000;
+  const courant = envoiDictee = { texte, minuterie: null };
+  const battre = () => {
+    if (envoiDictee !== courant) return;
+    const reste = Math.ceil((fin - Date.now()) / 1000);
+    if (reste > 0) decompte.textContent = reste;
+    else if (generation) corrigerEnvoi(); /* une affiche se crée : la phrase attend dans le champ */
+    else chatForm.requestSubmit();
+  };
+  ecrire(libelleEnvoi, "Envoyer maintenant");
+  btnEnvoyer.setAttribute("aria-label", tr("Envoyer maintenant"));
+  chatForm.classList.add("relecture");
+  btnCorriger.classList.remove("hidden");
+  courant.minuterie = setInterval(battre, 100);
+  battre();
+}
+
+/* Arrête le compte à rebours ; le texte reste dans le champ */
+function abandonnerEnvoi() {
+  if (!envoiDictee) return;
+  clearInterval(envoiDictee.minuterie);
+  envoiDictee = null;
+  chatForm.classList.remove("relecture");
+  btnCorriger.classList.add("hidden");
+  ecrire(libelleEnvoi, "Envoyer");
+  btnEnvoyer.setAttribute("aria-label", tr("Envoyer"));
+}
+
+function corrigerEnvoi() {
+  if (!envoiDictee) return;
+  abandonnerEnvoi();
+  ecrireBulle("Corrigez votre phrase, puis touchez Envoyer.");
+}
+btnCorriger.addEventListener("click", () => {
+  corrigerEnvoi();
+  chatInput.focus();
+  navigator.virtualKeyboard?.show();
+});
+["pointerdown", "focus", "input"].forEach((type) => chatInput.addEventListener(type, corrigerEnvoi));
+
 function annulerDictee() {
   if (!dictee) return;
   dictee.annulation.abort();
@@ -1034,6 +1093,7 @@ function annulerDictee() {
 async function dicter() {
   if (dictee) return dictee.arreter();
   if (generation) return;
+  abandonnerEnvoi(); /* le micro touché pendant la relecture : on redit la phrase */
   const annulation = new AbortController(), { signal } = annulation;
   const courante = dictee = { annulation, arreter: () => annulation.abort() };
   const finir = () => {
@@ -1051,7 +1111,7 @@ async function dicter() {
     if (!signal.aborted) speakText("Le micro n'est pas autorisé sur cette borne. Écrivez-moi au clavier.");
     return;
   }
-  let texte = null;
+  let texte = null, tropDeDictees = false;
   try {
     if (signal.aborted) return;
     faireTaire(); /* le Djinn se tait pour écouter */
@@ -1066,6 +1126,7 @@ async function dicter() {
     else {
       etatMicro("transcrit");
       const res = await fetch(`/api/ecoute?langue=${Langue.code}`, { method: "POST", headers: { "Content-Type": son.type }, body: son, signal });
+      tropDeDictees = res.status === 429;
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `statut ${res.status}`);
       texte = data.texte;
@@ -1077,9 +1138,10 @@ async function dicter() {
     finir();
   }
   if (signal.aborted) return;
-  if (texte === null) speakText("La dictée fait une pause. Écrivez-moi au clavier.");
+  if (tropDeDictees) speakText("Mes oreilles ont besoin d'une pause. Écrivez-moi au clavier.");
+  else if (texte === null) speakText("La dictée fait une pause. Écrivez-moi au clavier.");
   else if (!texte) speakText("Je n'ai rien entendu. Réessayez, ou écrivez-moi.");
-  else sendChatMessage(texte);
+  else annoncerEnvoi(texte);
 }
 
 /* S'arrête seul après un silence. Renvoie null si personne n'a parlé : rien n'est alors envoyé, ni facturé. */
@@ -1116,29 +1178,65 @@ document.getElementById("btn-clavier").addEventListener("click", () => {
   navigator.virtualKeyboard?.show(); /* sans effet là où le navigateur l'ouvre déjà */
 });
 
-/* ================= ADRESSE ET HORAIRES ================= */
+/* ================= RÉGLAGES DE LA BOUTIQUE ================= */
+/* Adresse, horaires, mots d'accueil et délais viennent de /admin. La borne demande leur numéro de version toutes les
+   20 secondes ; un changement attend la fin de la visite en cours, pour ne jamais modifier une partie commencée. */
+const VERIFICATION_MS = 20000;
 const coordonnees = document.getElementById("coordonnees");
+const ORIGINE = Object.fromEntries(Object.values(ACCUEILS).map((fr) => [fr, TRADUCTIONS[fr]]));
 let infosBoutique = null;
+let infosRecues = null; /* plus récentes, appliquées dès que la borne est libre */
+
 function peindreCoordonnees() {
   const infos = [infosBoutique?.adresse, infosBoutique?.horaires?.[Langue.code]].filter(Boolean);
   coordonnees.replaceChildren(...infos.map((texte) => Object.assign(document.createElement("span"), { textContent: texte })));
   coordonnees.classList.toggle("hidden", !infos.length);
 }
-async function chargerCoordonnees() {
+
+/* Un mot d'accueil remplacé sans sa traduction s'affiche en français ; un accueil d'origine garde les siennes */
+function changerAccueils(accueils) {
+  const affiche = Object.keys(ACCUEILS).find((nom) => personaConfig[nom].welcome === bulle);
+  Object.assign(TRADUCTIONS, ORIGINE);
+  for (const [nom, origine] of Object.entries(ACCUEILS)) {
+    const { fr, en, es } = accueils?.[nom] || {};
+    const phrase = fr || origine;
+    const [enOrigine, esOrigine] = phrase === origine ? ORIGINE[origine] : ["", ""];
+    TRADUCTIONS[phrase] = [en || enOrigine, es || esOrigine];
+    personaConfig[nom].welcome = phrase;
+  }
+  if (affiche && currentPersona === affiche) ecrireBulle(personaConfig[affiche].welcome);
+}
+
+function appliquerReglages() {
+  if (!infosRecues) return;
+  const premiere = !infosBoutique;
+  infosBoutique = infosRecues;
+  infosRecues = null;
+  changerAccueils(infosBoutique.accueils);
+  peindreCoordonnees();
+  if (!premiere) Jeux.actualiser(); /* prix, cartes, moyens de paiement */
+}
+
+async function verifierReglages() {
   try {
     const res = await fetch("/api/boutique");
     if (!res.ok) throw new Error(`statut ${res.status}`);
-    infosBoutique = await res.json();
+    const recues = await res.json();
+    infosRecues = recues.version === infosBoutique?.version ? null : recues;
   } catch (err) {
-    console.warn("Coordonnées de la boutique indisponibles :", err.message);
+    console.warn("Réglages de la boutique indisponibles :", err.message);
   }
-  peindreCoordonnees();
+  if (!touche || !infosBoutique) appliquerReglages();
 }
 
 Langue.surChangement(() => {
   ecrireBulle(bulle);
   peindreAmorce();
   peindreCoordonnees();
+  if (envoiDictee) { /* la phrase comprise ne change pas, seul le Djinn change de langue */
+    btnEnvoyer.setAttribute("aria-label", tr("Envoyer maintenant"));
+    return bulleComprise(envoiDictee.texte);
+  }
   /* Réponse de l'IA affichée, lue ou attendue : le Djinn la redonne dans la nouvelle langue */
   if (!question || dictee || generation || (question.reponse !== null && bulle !== question.reponse)) return;
   chatHistory = question.avant;
@@ -1158,6 +1256,7 @@ function clientSuivant() {
 
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   annulerDictee();
+  abandonnerEnvoi();
   stopCamera();
   faireTaire();
   oublierSelfie();
@@ -1178,48 +1277,73 @@ function clientSuivant() {
   ouvrirPortes(false);
   afficherPersona("animateur");
   Langue.oublier();
+  appliquerReglages(); /* entre deux clients : le moment d'adopter les nouveaux réglages */
   speakText(personaConfig.animateur.welcome);
   touche = false;
 }
 btnNextClient.addEventListener("click", clientSuivant);
 
 /* ================= INACTIVITÉ : L'ÉCRAN S'EFFACE TOUT SEUL ================= */
-const INACTIVITE_MS = 180000; /* laisse le temps de scanner un QR code ; même délai que Personal Shopper */
-const INACTIVITE_JEU_PAYE_MS = 420000; /* une partie réglée ne disparaît pas pendant une longue confidence, ni un QR code pendant le paiement */
-const DELAI_EFFACEMENT_S = 30;
+/* Délais réglés dans /admin, avertissement compris. Une partie réglée ne disparaît pas pendant une longue confidence, ni
+   un QR code pendant le paiement ; passé son délai, l'accès de la borne est perdu : seul le téléphone le garde. */
+const INACTIVITE = { visite: 210, payee: 450, avertissement: 30 }; /* secondes */
 const idleDialog = document.getElementById("idle-dialog");
 const idleCount = document.getElementById("idle-count");
+const idleTransfert = document.getElementById("idle-transfert");
 let touche = false; /* quelqu'un s'est servi de la borne depuis le dernier effacement */
 let minuterieInactivite = null;
 let compteARebours = null;
+let effacementA = Infinity; /* à l'horloge : une tablette mise en veille efface quand même à son réveil */
 
 function surveillerInactivite() {
   clearTimeout(minuterieInactivite);
+  const { visite: libre, payee, avertissement } = { ...INACTIVITE, ...infosBoutique?.inactivite };
+  const attente = (Jeux.deverrouille || Jeux.enReglement ? payee : libre) - avertissement;
+  effacementA = Date.now() + (attente + avertissement) * 1000;
   minuterieInactivite = setTimeout(() => {
     if (!touche) return;
     if (generation || dictee || (currentAudio && !currentAudio.paused)) {
       surveillerInactivite();
       return;
     }
-    let reste = DELAI_EFFACEMENT_S;
-    idleCount.textContent = reste;
-    idleDialog.showModal();
-    clearInterval(compteARebours);
-    compteARebours = setInterval(() => {
-      idleCount.textContent = --reste;
-      if (reste <= 0) clientSuivant();
-    }, 1000);
-  }, Jeux.deverrouille || Jeux.enReglement ? INACTIVITE_JEU_PAYE_MS : INACTIVITE_MS);
+    if (effacementDepasse()) return;
+    avertir();
+  }, attente * 1000);
 }
+
+function avertir() {
+  const battre = () => {
+    const reste = Math.ceil((effacementA - Date.now()) / 1000);
+    idleCount.textContent = Math.max(0, reste);
+    if (reste <= 0) clientSuivant();
+  };
+  /* Partie payée : dernière occasion de l'emporter, sans prolonger son échéance */
+  idleTransfert.classList.toggle("hidden", !Jeux.dessinerTransfert(document.getElementById("idle-qr")));
+  clearInterval(compteARebours);
+  compteARebours = setInterval(battre, 250);
+  idleDialog.showModal();
+  battre();
+}
+
+/* Vrai si le délai est passé sans que les minuteries aient pu agir (veille, onglet endormi) : tout est alors effacé */
+function effacementDepasse() {
+  if (!touche || generation || Date.now() < effacementA) return false;
+  clientSuivant();
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) effacementDepasse(); });
+
 idleDialog.addEventListener("close", () => {
   clearInterval(compteARebours);
+  QR.effacer(document.getElementById("idle-qr"));
   surveillerInactivite();
 });
 document.getElementById("idle-stay").addEventListener("click", () => idleDialog.close());
 ["pointerdown", "keydown", "input"].forEach((type) => document.addEventListener(type, () => {
+  effacementDepasse(); /* ce geste est peut-être celui du client suivant */
   touche = true;
   if (!idleDialog.open) surveillerInactivite();
-}, { passive: true }));
+}, { capture: true }));
 
 /* ================= SIGNATURE A²i ================= */
 /* Sur la borne, le lien ouvre une fenêtre avec le QR code : le client ne quitte jamais l'application */
@@ -1236,5 +1360,6 @@ document.getElementById("a2i-fermer").addEventListener("click", () => a2iDialog.
 QR.signer(document.getElementById("a2i-qr-mini"));
 ecrireBulle(personaConfig.animateur.welcome);
 peindreAmorce();
-chargerCoordonnees();
+verifierReglages();
+setInterval(verifierReglages, VERIFICATION_MS);
 loadPosters();

@@ -46,9 +46,21 @@ test("distribuer ne rend aucun nouvel accès payé", async () => {
   for (const m of data.mains) assert.equal(verifier(m, "ud"), null);
 });
 
-test("les mains données par la borne durent 24 h, comme avant la PR n° 3", async () => {
-  const { mains } = await (await poster(soiree, { jeton: signer("u", 3, "client"), joueurs: 3 })).json();
-  for (const m of mains) proche(verifier(m, "s").fin, maintenant() + 24 * HEURE);
+test("les mains données par la borne s'éteignent avec l'accès payé, pas 24 h après la distribution", async (t) => {
+  const depart = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: depart });
+  const { jeton, telephone } = ouvrirAcces(cartes);
+  t.mock.timers.setTime(depart + 2 * HEURE * 1000);
+  const { mains } = await (await poster(soiree, { jeton, joueurs: 3 })).json();
+  for (const m of mains) assert.equal(verifier(m, "s").fin, verifier(telephone, "d").fin);
+});
+
+test("un jeton de borne d'avant la V2 ne distribue jamais au-delà de sa propre durée", async () => {
+  for (const ancien of ["client", "ab-zzzzzz", "zzzzzzzz"]) {
+    const jeton = signer("u", 3, ancien);
+    const { mains } = await (await poster(soiree, { jeton, joueurs: 3 })).json();
+    for (const m of mains) assert.equal(verifier(m, "s").fin, verifier(jeton, "u").fin);
+  }
 });
 
 test("sans accès payé valable, aucune distribution", async () => {
@@ -73,6 +85,13 @@ test("l'écran annonce la même échéance que le serveur", () => {
   const Grimoire = new Function("Langue", "ecrire", `${readFileSync(new URL("../public/carte.js", import.meta.url), "utf8")}; return Grimoire;`)({ surChangement() {} }, () => {});
   const jeton = signer("d", 5, "client");
   assert.equal(Grimoire.echeance(jeton), verifier(jeton, "d").fin);
-  const heures = Number(/ACCES_MS = (\d+) \* 3600 \* 1000/.exec(readFileSync(new URL("../public/jeux.js", import.meta.url), "utf8"))?.[1]);
-  assert.equal(heures, HEURES_TELEPHONE);
+});
+
+test("avant l'achat, l'écran annonce la durée vendue par le serveur, sans heure de fin", async () => {
+  const { default: jeux } = await import("../netlify/functions/jeux.mjs");
+  assert.equal((await (await jeux(new Request("http://borne.test"), {})).json()).heuresAcces, HEURES_TELEPHONE);
+  const source = readFileSync(new URL("../public/jeux.js", import.meta.url), "utf8");
+  const voile = /function tirerLeVoile[\s\S]*?\n  }/.exec(source)[0];
+  assert.match(voile, /reglages\.heuresAcces/);
+  assert.doesNotMatch(voile, /moment\(/);
 });
