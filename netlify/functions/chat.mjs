@@ -1,5 +1,5 @@
 import { boutique } from "../lib/cartes.mjs";
-import { LANGUES, langueValide } from "../lib/langues.mjs";
+import { LANGUES, devinerLangue, langueValide } from "../lib/langues.mjs";
 
 const POPPERS_WARNING = "⚠️ Contre-indication absolue : ne jamais associer les poppers à un traitement contre les troubles de l'érection (Viagra, Cialis, Levitra) ni à un médicament cardiovasculaire ou hypotenseur, risque grave de chute de tension.";
 
@@ -65,14 +65,26 @@ Règles strictes :
 const POPPERS_TOPIC = /poppers?|amyl|propyl|pentyl|hexyl|butyl|\b(?:iso)?(?:am|prop|pent|hex|but)ilo\b/i;
 
 /* Les guides de la boutique (Supabase) complètent la base du Professeur. S'ils sont injoignables, il répond avec la sienne. */
-const consigneLangue = (langue) => `
+/* « fixee » : langue du drapeau touché, ou reconnue dans le message. Sinon, le modèle suit celle du client (allemand, italien…). */
+export const consigneLangue = (langue, fixee) => `
 
-LANGUE : le client a choisi le ${LANGUES[langue]}. Réponds entièrement en ${LANGUES[langue]}, rappel de sécurité compris.${langue === "es" ? " Dis « usted », jamais « tú »." : ""} Seule exception : si son dernier message est clairement écrit dans une autre langue, réponds dans la sienne.${langue === "fr" ? "" : `
+LANGUE : ${fixee
+  ? `le client a choisi le ${LANGUES[langue]}. Réponds entièrement dans cette langue, rappel de sécurité compris, même si son message ou les échanges précédents sont dans une autre.${langue === "es" ? " Dis « usted », jamais « tú »." : ""}`
+  : `réponds entièrement dans la langue du dernier message du client, rappel de sécurité compris. En cas de doute, réponds en ${LANGUES[langue]}.`}${langue === "fr" ? "" : `
 Rappel sur les poppers à employer en ${LANGUES[langue]} : « ${RAPPELS[langue].texte} »`}`;
 
-async function consignes(persona, langue) {
+/* Redit juste après le message : noyée dans les longues consignes du Professeur, la règle de langue était parfois oubliée. */
+const DERNIER_MOT = {
+  fr: "Écris toute ta réponse en français, quelle que soit la langue du message ci-dessus.",
+  en: "Write your entire reply in English, whatever the language of the message above.",
+  es: "Escribe toda tu respuesta en español, tratando de « usted », sea cual sea el idioma del mensaje anterior."
+};
+export const rappelLangue = (langue, fixee) => (fixee ? DERNIER_MOT[langue]
+  : `Reply entirely in the language of the user message just above: English message, English reply; deutsche Nachricht, deutsche Antwort; and so on. If its language is unclear, reply in ${LANGUES[langue]}.`);
+
+async function consignes(persona, langue, fixee) {
   const base = SYSTEM_PROMPTS[persona] || SYSTEM_PROMPTS.animateur;
-  const fin = consigneLangue(langue);
+  const fin = consigneLangue(langue, fixee);
   if (persona !== "professeur") return base + fin;
   const guides = await boutique().then((b) => b.guides, () => []);
   if (!guides.length) return base + fin;
@@ -147,9 +159,12 @@ export default async (req) => {
   }
 
   const persona = payload?.persona;
-  const langue = langueValide(payload?.langue);
   const message = typeof payload?.message === "string" ? payload.message.trim() : "";
   const history = Array.isArray(payload?.history) ? payload.history : [];
+  const precedents = history.slice(-8).filter((m) => m?.role === "user" && typeof m.content === "string").map((m) => m.content).reverse();
+  const devinee = payload?.langueChoisie === true ? null : devinerLangue([message, ...precedents]);
+  const fixee = devinee !== "autre";
+  const langue = fixee && devinee ? devinee : langueValide(payload?.langue);
   // La synthèse vocale est facturée à chaque réponse : elle n'est appelée que si la borne la demande.
   const voiceRequested = payload?.voice === true;
 
@@ -181,9 +196,10 @@ export default async (req) => {
       body: JSON.stringify({
         model: "openai/gpt-4o-mini",
         messages: [
-          { role: "system", content: await consignes(persona, langue) },
+          { role: "system", content: await consignes(persona, langue, fixee) },
           ...history.slice(-8),
-          { role: "user", content: message }
+          { role: "user", content: message },
+          { role: "system", content: rappelLangue(langue, fixee) }
         ],
         temperature: 0.75,
         max_tokens: 400

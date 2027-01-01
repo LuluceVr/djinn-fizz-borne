@@ -885,6 +885,7 @@ modeBtns.forEach((btn) => {
     afficherPersona(mode);
     chatHistory = [];
     demandeTchat++;
+    question = null;
     if (quitteLaPose) {
       stopCamera();
       oublierSelfie();
@@ -897,10 +898,13 @@ modeBtns.forEach((btn) => {
 });
 
 let demandeTchat = 0; /* seule la dernière question posée reçoit sa réponse à l'écran */
+let question = null; /* la dernière, avec l'échange qui la précède : un changement de drapeau la repose */
 
-async function sendChatMessage(text) {
+/* « bouton » : question toute prête, déjà dans la langue de l'écran. Le Djinn n'a pas à la deviner. */
+async function sendChatMessage(text, bouton = false) {
   if (!text.trim() || generation) return;
   const demande = ++demandeTchat;
+  const posee = question = { text, avant: [...chatHistory], reponse: null };
   ecrireBulle("Djinn Fizz consulte sa lampe…");
   const thinkingStart = Date.now(); /* pour garantir une réflexion bien visible */
   pendingWink = false;
@@ -923,6 +927,7 @@ async function sendChatMessage(text) {
         message: text,
         history: chatHistory,
         langue: Langue.code,
+        langueChoisie: bouton || Langue.choisie,
         voice: voiceEnabled
       })
     });
@@ -941,10 +946,13 @@ async function sendChatMessage(text) {
     const elapsed = Date.now() - thinkingStart;
     const waitMs = Math.max(0, minThinkMs - elapsed);
     setTimeout(() => {
-      if (demande === demandeTchat) speakText(reply, data.audioBase64 || null);
+      if (demande !== demandeTchat) return;
+      posee.reponse = reply;
+      speakText(reply, data.audioBase64 || null);
     }, waitMs);
   } catch (err) {
     if (demande !== demandeTchat) return;
+    question = null;
     const elapsedErr = Date.now() - thinkingStart;
     const waitErrMs = Math.max(0, 1500 - elapsedErr);
     setTimeout(() => {
@@ -972,7 +980,7 @@ document.querySelectorAll(".chip-btn").forEach((chip) => {
     const prompt = chip.dataset.prompt;
     if (!prompt) return;
     const signe = /^Mon signe est (.+)$/.exec(prompt)?.[1];
-    sendChatMessage(signe ? tr("Mon signe est {signe}", { signe: tr(signe) }) : tr(prompt));
+    sendChatMessage(signe ? tr("Mon signe est {signe}", { signe: tr(signe) }) : tr(prompt), true);
   });
 });
 
@@ -1131,12 +1139,17 @@ Langue.surChangement(() => {
   ecrireBulle(bulle);
   peindreAmorce();
   peindreCoordonnees();
+  /* Réponse de l'IA affichée, lue ou attendue : le Djinn la redonne dans la nouvelle langue */
+  if (!question || dictee || generation || (question.reponse !== null && bulle !== question.reponse)) return;
+  chatHistory = question.avant;
+  sendChatMessage(question.text);
 });
 
 /* ================= CLIENT SUIVANT : PLUS AUCUNE TRACE ================= */
 function clientSuivant() {
   visite++;
   demandeTchat++;
+  question = null;
   generation?.abort();
   generation = null;
   clearInterval(progressTimer);
@@ -1164,7 +1177,7 @@ function clientSuivant() {
   Jeux.reinitialiser();
   ouvrirPortes(false);
   afficherPersona("animateur");
-  Langue.choisir("fr"); /* le client suivant retrouve l'écran d'origine */
+  Langue.oublier();
   speakText(personaConfig.animateur.welcome);
   touche = false;
 }
