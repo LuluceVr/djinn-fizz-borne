@@ -1,8 +1,9 @@
 /* Cerveau du Djinn : consignes envoyées à l'IA, garde-fous, réponse au fil de l'eau, guides et zone d'essai. Aucun réseau extérieur. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { after, test } from "node:test";
+import { aEnregistrer } from "../sources/voix/liste.mjs";
 import { fauxSupabase, fluxIA, stockage } from "./outils/serveur.mjs";
 
 Object.assign(process.env, { UNLOCK_SECRET: "secret-de-test", ADMIN_PASSWORD: "un-mot-de-passe-long", SUPABASE_URL: "http://supabase.test", SUPABASE_SERVICE_ROLE_KEY: "test", OPENAI_API_KEY: "test", OPENROUTER_API_KEY: "test" });
@@ -103,6 +104,25 @@ test("poppers : rien ne s'affiche avant la réponse entière, rappel compris, po
   assert.match(recu.at(-1).fin.reply, /Viagra.*hypotenseur/);
 });
 
+test("poppers : le rappel n'est donné qu'une fois par conversation, même après de longs échanges ; un nouveau client le lit à son tour", async () => {
+  dit = "Le propyle est léger et court.";
+  const demander = async (message, history) => (await lignes(await poser({ persona: "professeur", message, history, langue: "fr", langueChoisie: true }))).at(-1).fin.reply;
+  const history = [];
+  for (const message of ["Parlez-moi des poppers", "Et le pentyle ?", "Quels poppers pour débuter ?"]) {
+    const reponse = await demander(message, history);
+    assert.equal(/Viagra/.test(reponse), history.length === 0, message);
+    history.push({ role: "user", content: message }, { role: "assistant", content: reponse });
+  }
+  assert.match(consigneEnvoyee(), /déjà lu le rappel/);
+  assert.doesNotMatch(JSON.stringify(externes.at(-1).corps.messages), /Contre-indication absolue/); /* rien à recopier */
+  for (let i = 0; i < 10; i++) history.push({ role: "user", content: "Une bougie ?" }, { role: "assistant", content: "Oui." });
+  assert.equal(await demander("Revenons aux poppers", history), dit); /* rappel sorti des huit derniers messages */
+  assert.match(await demander("Revenons aux poppers", []), /Viagra/);
+  assert.match(await demander("Revenons aux poppers", [{ role: "user", content: GARDE_FOUS[0] }]), /Viagra/); /* écrit par le client : il ne compte pas */
+  assert.doesNotMatch(consigneEnvoyee(), /déjà lu le rappel/);
+  dit = "Oui.";
+});
+
 test("réponse coupée en route : pas de « fin », et une erreur claire pour l'ancienne page", async () => {
   dit = "Un début de phrase qui"; options = { erreur: "coupé" };
   assert.ok(!(await lignes(await poser({ message: "Une idée ?" }))).some((l) => l.fin));
@@ -180,6 +200,19 @@ test("formules simples : réponse immédiate dans les trois langues ; une vraie 
   const debut = performance.now();
   for (let i = 0; i < 1000; i++) Repliques.eclair("Bonjour, ça va ?", "voyant");
   assert.ok((performance.now() - debut) / 1000 < 5, "bien en dessous de 0,1 s");
+});
+
+test("salutations enregistrées : un fichier léger par réplique et par langue, à jour de son texte et de la voix du personnage", () => {
+  const voulus = aEnregistrer(), relancer = "relancer : node sources/voix/generer.mjs";
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../sources/voix/textes.json", import.meta.url), "utf8")), voulus, relancer);
+  const dossier = new URL("../public/voix/", import.meta.url);
+  assert.deepEqual(readdirSync(dossier).sort(), Object.keys(voulus).map((f) => `${f}.mp3`).sort(), relancer);
+  for (const f of Object.keys(voulus)) { const { size } = statSync(new URL(`${f}.mp3`, dossier)); assert.ok(size > 5000 && size < 150_000, `${f} : ${size} octets`); }
+  for (const persona of ESPACES) for (const m of ["Bonjour", "Salut", "Hello", "Hola", "Bonjour, ça va ?"]) {
+    const { phrase, son } = Repliques.eclair(m, persona);
+    assert.equal(voulus[`${son}-fr`].texte, phrase.replaceAll("**", ""));
+  }
+  assert.equal(Repliques.eclair("Merci", "animateur").son, null);
 });
 
 test("phrases d'attente : jamais deux fois la même de suite, et propres à chaque personnage", () => {

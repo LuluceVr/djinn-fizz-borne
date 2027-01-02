@@ -6,8 +6,8 @@ import { controlerGuide, enregistrerGuide, lireGuides } from "../lib/guides.mjs"
 const repondre = (corps, status = 200) => Response.json(corps, { status, headers: { "Cache-Control": "no-store" } });
 const version = async () => (await supabase("config_djinn?id=eq.1&select=version"))[0]?.version;
 
-/* GET : guides, ce que le Djinn sait de la boutique et du catalogue, règles verrouillées. PUT : un guide, aussitôt en vigueur ici
-   et dans Personal Shopper. « versionAvant » et « version » : la page peut ensuite encore publier ses réglages. */
+/* GET : guides, ce que le Djinn sait de la boutique et du catalogue, règles verrouillées. PUT : un guide, aussitôt en vigueur ici,
+   et sous 5 minutes dans Personal Shopper (son cache). « versionAvant » et « version » : la page peut ensuite encore publier ses réglages. */
 export default async (req) => {
   const refus = refusAdmin(req);
   if (refus) return refus;

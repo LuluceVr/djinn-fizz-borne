@@ -874,8 +874,10 @@ const personaConfig = {
   }
 };
 
+let tourDeParole = 0; /* change à chaque coupure : une voix encore en chargement ne part plus */
 /* Coupe net la voix, la bouche et l'expression en cours */
 function faireTaire() {
+  tourDeParole++;
   if (currentAudio) {
     currentAudio.pause();
     currentAudio = null;
@@ -1065,16 +1067,37 @@ async function lireFlux(res, recevoir) {
 }
 
 /* Réponse immédiate, sans IA ni réseau : « Bonjour », « Merci », « Ça va ? »… Dans la langue de la formule, sauf drapeau touché. */
-let repliqueEclair = null; /* { phrase, dite } : un changement de drapeau la traduit */
+let repliqueEclair = null; /* { phrase, dite, son } : un changement de drapeau la traduit */
+/* Salutations enregistrées d'avance (public/voix), gardées en mémoire : le Djinn les dit sans appel payant */
+const sonsEclair = new Map();
+async function chargerSon(fichier) {
+  if (!sonsEclair.has(fichier)) {
+    const res = await fetch(`voix/${fichier}.mp3`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`statut ${res.status}`);
+    let octets = "";
+    for (const o of new Uint8Array(await res.arrayBuffer())) octets += String.fromCharCode(o);
+    sonsEclair.set(fichier, btoa(octets));
+  }
+  return sonsEclair.get(fichier);
+}
+/* Le texte s'affiche tout de suite, la voix suit. « Merci » et « Au revoir » n'ont pas d'enregistrement : la bouche bouge seule. */
+async function direEclair(langue) {
+  const { phrase, dite, son } = repliqueEclair;
+  pendingWink = true;
+  if (!voiceEnabled || !son) return speakText(phrase, null, dite);
+  const tour = tourDeParole;
+  ecrireBulle(dite);
+  const voix = await chargerSon(`${son}-${langue}`).catch((err) => { console.warn("Salutation sans voix :", err.message); return null; });
+  if (tour === tourDeParole && bulle === dite) speakText(phrase, voix, dite);
+}
 function repondreAussitot(text) {
   const eclair = Repliques.eclair(text, currentPersona);
   if (!eclair) return false;
   abandonnerQuestion();
   faireTaire();
-  const { phrase } = eclair, dite = (!Langue.choisie && TRADUCTIONS[phrase][{ en: 0, es: 1 }[eclair.langue]]) || phrase;
-  repliqueEclair = { phrase, dite };
-  pendingWink = true;
-  speakText(phrase, null, dite);
+  const { phrase, son } = eclair, autre = !Langue.choisie && TRADUCTIONS[phrase][{ en: 0, es: 1 }[eclair.langue]];
+  repliqueEclair = { phrase, dite: autre || phrase, son };
+  direEclair(autre ? eclair.langue : Langue.code);
   return true;
 }
 
@@ -1514,7 +1537,13 @@ Langue.surChangement(() => {
   peindreAmorce();
   peindreCoordonnees();
   if (envoiDictee) return corrigerEnvoi(); /* drapeau touché pendant la relecture : plus rien ne part sans un nouveau geste */
-  ecrireBulle(repliqueEclair?.dite === bulle ? repliqueEclair.phrase : bulle);
+  if (repliqueEclair?.dite === bulle) {
+    repliqueEclair.dite = repliqueEclair.phrase;
+    if (!voiceEnabled || !repliqueEclair.son || dictee) return ecrireBulle(repliqueEclair.phrase);
+    faireTaire(); /* la salutation est redite dans la nouvelle langue */
+    return direEclair(Langue.code);
+  }
+  ecrireBulle(bulle);
   /* Réponse de l'IA affichée, lue ou attendue : le Djinn la redonne dans la nouvelle langue */
   if (!question || dictee || generation || (question.reponse !== null && bulle !== question.reponse)) return;
   chatHistory = question.avant;

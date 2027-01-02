@@ -52,7 +52,7 @@
     annuler.addEventListener("click", () => { fiche.remplir(); signaler(corps); fiche.peindre(); });
     corps.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (bouton.disabled || !await confirmer("Enregistrer ce guide ?", "Enregistrer", "Il change aussitôt sur la borne et dans Personal Shopper.", [champs.titre.value.trim() || fiche.guide.titre])) return;
+      if (bouton.disabled || !await confirmer("Enregistrer ce guide ?", "Enregistrer", "Il change aussitôt sur la borne, et sera mis à jour sous 5 minutes dans Personal Shopper.", [champs.titre.value.trim() || fiche.guide.titre])) return;
       bouton.disabled = true;
       etat.textContent = "Enregistrement…";
       const data = await requete("/api/admin/cerveau", { id: guide.id, empreinte: fiche.guide.empreinte, ...saisi(fiche) });
@@ -62,7 +62,7 @@
       suivreVersion(data.versionAvant, data.version);
       fiche.guide = data.guides.find((g) => g.id === guide.id);
       fiche.remplir();
-      fiche.peindre("Enregistré, ici et dans Personal Shopper.");
+      fiche.peindre("Enregistré. Mis à jour sous 5 minutes dans Personal Shopper.");
     });
     bloc.append(titre, corps);
     fiche.remplir();

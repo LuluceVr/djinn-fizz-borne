@@ -25,7 +25,7 @@ const Repliques = (() => {
       salut: [
         ["Bonjour, et bienvenue. Ici, **aucune question n'est gênante** : par laquelle commençons-nous ?", "Hello and welcome. Here, **no question is embarrassing**: which one shall we start with?", "Hola, y le doy la bienvenida. Aquí **ninguna pregunta incomoda**: ¿por cuál empezamos?"],
         ["Enchanté ! Installez-vous, le cours est **particulier** et la curiosité fortement conseillée.", "Delighted! Make yourself comfortable: the lesson is **private** and curiosity strongly advised.", "¡Es un placer! Tome asiento: la clase es **particular** y la curiosidad, muy recomendable."],
-        ["Bonjour ! J'ai rangé mes parchemins et ouvert mes oreilles. **Dites-moi tout.**", "Hello! I've put away my scrolls and opened my ears. **Tell me everything.**", "¡Hola! He guardado mis pergaminos y abierto los oídos. **Cuéntemelo todo.**"]
+        ["Bonjour ! J'ai rangé mes parchemins et ouvert mes oreilles. **Dites-moi tout.**", "Hello! I've put away my scrolls and opened my ears. **Tell me everything.**", "¡Hola! Ya he guardado mis pergaminos y he abierto los oídos. **Cuéntemelo todo.**"]
       ],
       cava: [
         ["Fort bien, merci : mes lunettes sont propres et mes idées **un peu moins**. Et vous, qu'aimeriez-vous explorer ?", "Very well, thank you: my glasses are clean, my thoughts **a little less so**. And you, what would you like to explore?", "Muy bien, gracias: mis gafas están limpias y mis ideas, **un poco menos**. Y a usted, ¿qué le gustaría explorar?"],
@@ -121,10 +121,17 @@ const Repliques = (() => {
     const choix = liste.filter(([fr]) => fr !== derniere), [fr] = (choix.length ? choix : liste)[Math.floor(Math.random() * (choix.length || liste.length))];
     return (derniere = fr);
   };
-  /* { phrase (française, clé de traduction), langue de la formule }, ou null */
+  /* Salutations enregistrées une fois pour toutes par sources/voix/generer.mjs : voix/<son>-<langue>.mp3. Une réplique modifiée
+     ici demande de relancer ce script ; les tests le signalent. */
+  const PARLEES = ["salut", "cava"];
+  const son = (persona, famille, rang) => (PARLEES.includes(famille) ? `${persona}-${famille}-${rang + 1}` : null);
+  const parlees = () => Object.entries(ECLAIR).flatMap(([persona, familles]) => PARLEES.flatMap((famille) => familles[famille].map(([fr, en, es], rang) => ({ son: son(persona, famille, rang), persona, textes: { fr, en, es } }))));
+  /* { phrase (française, clé de traduction), langue de la formule, son (ou null) }, ou null */
   function eclair(message, persona) {
     const vu = reconnaitre(message);
-    return vu && { phrase: tirer(ECLAIR[personnage(persona)][vu.famille]), langue: vu.langue };
+    if (!vu) return null;
+    const qui = personnage(persona), liste = ECLAIR[qui][vu.famille], phrase = tirer(liste);
+    return { phrase, langue: vu.langue, son: son(qui, vu.famille, liste.findIndex(([fr]) => fr === phrase)) };
   }
   /* Phrases d'attente dans le désordre : deux questions de suite ne commencent pas pareil */
   let depart = Math.floor(Math.random() * 6);
@@ -132,5 +139,5 @@ const Repliques = (() => {
     const liste = ATTENTE[personnage(persona)], debut = depart++;
     return (rang) => liste[(debut + rang) % liste.length][0];
   }
-  return { eclair, attente };
+  return { eclair, attente, parlees };
 })();
