@@ -1,4 +1,5 @@
 /* Faux Supabase (réglages, cartes, jeux, formules, TVA, visuels et leur espace de stockage) et vrai stockage Netlify Blobs, en local. */
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +11,14 @@ export async function stockage() {
   const { port } = await serveur.start();
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: `http://127.0.0.1:${port}`, uncachedEdgeURL: `http://127.0.0.1:${port}`, siteID: "test", token: "test" })).toString("base64");
   return serveur;
+}
+
+/* Réponse d'OpenRouter au fil de l'eau, coupée n'importe où, même au milieu d'une ligne ou d'une lettre accentuée */
+export function fluxIA(texte, { taille = 7, erreur = "" } = {}) {
+  const envois = texte.match(/\s*\S+\s*?/g) || [];
+  const octets = Buffer.from([": OPENROUTER PROCESSING\n", ...envois.map((m) => `data: ${JSON.stringify({ choices: [{ delta: { content: m } }] })}\n`), erreur ? `data: ${JSON.stringify({ error: { message: erreur } })}\n` : "data: [DONE]\n"].join("\n"));
+  let i = 0;
+  return new Response(new ReadableStream({ pull(sortie) { if (i >= octets.length) return sortie.close(); sortie.enqueue(new Uint8Array(octets.subarray(i, i += taille))); } }), { headers: { "Content-Type": "text/event-stream" } });
 }
 
 /* Une ligne modifiée change de révision, et le numéro de version des réglages avance, comme avec les déclencheurs de la base. */
@@ -37,6 +46,13 @@ export function fauxSupabase({ cartes, guides = [{ id: 1, titre: "", theme: "", 
     if (base.panne) return new Response("", { status: 500 });
     if (pathname.startsWith("/storage/v1/object/")) return espace(pathname.slice("/storage/v1/object/".length), { method, body, headers });
     if (nom === "djinn_chercher_produits") return Response.json(typeof produits === "function" ? produits(JSON.parse(body)) : produits);
+    if (nom === "djinn_enregistrer_guide") { /* même règle que la fonction de la base */
+      const d = JSON.parse(body), g = base.tables.guides_experts.find((x) => x.id === d.guide);
+      if (!g || createHash("md5").update(`${g.titre}\n${g.theme || ""}\n${g.contenu}`).digest("hex") !== d.attendue) return Response.json([]);
+      Object.assign(g, { titre: d.nouveau_titre, theme: d.nouveau_theme || null, contenu: d.nouveau_contenu, embedding: d.vecteur });
+      base.ligne = { ...base.ligne, version: base.ligne.version + 1 };
+      return Response.json([{ id: g.id }]);
+    }
     const lignes = base.tables[nom], recu = body && JSON.parse(body);
     if (lignes) {
       if (method === "GET") return Response.json(lignes);

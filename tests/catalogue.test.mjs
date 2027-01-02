@@ -1,7 +1,7 @@
 /* Étape 3 : catalogue de /admin, lecteur SumUp Solo, produits du Conseil Expert, coût des crédits IA, panne des compteurs. */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { fauxSupabase, stockage } from "./outils/serveur.mjs";
+import { fauxSupabase, fluxIA, stockage } from "./outils/serveur.mjs";
 
 Object.assign(process.env, {
   UNLOCK_SECRET: "secret-de-test", ADMIN_PASSWORD: "un-mot-de-passe-long", SUPABASE_URL: "http://supabase.test", SUPABASE_SERVICE_ROLE_KEY: "test",
@@ -28,7 +28,7 @@ globalThis.fetch = async (url, options = {}) => {
     if (adresse.pathname.endsWith("/readers")) return Response.json({ items: [{ id: "rdr_comptoir1", name: "Comptoir", status: "paired" }] });
     return solo.etat === "PENDING" ? Response.json({ error_code: "NOT_FOUND" }, { status: 404 }) : Response.json({ status: solo.etat, amount: 1.5, currency: "EUR", client_transaction_id: "ctid-1", merchant_code: "MTEST" });
   }
-  return adresse.hostname === "openrouter.ai" ? Response.json({ choices: [{ message: { content: "Voici." } }] }) : Response.json({ text: "Bonsoir" });
+  return adresse.hostname === "openrouter.ai" ? fluxIA("Voici.") : Response.json({ text: "Bonsoir" });
 };
 console.error = console.warn = () => { /* pannes simulées */ };
 
@@ -151,7 +151,7 @@ test("dans les jeux, le Djinn connaît les règles et les prix du moment", async
   externes.length = 0;
   await poster(chat, { persona: "jeux", message: "Combien ça coûte ?", jeu: 1 });
   const [{ content }] = JSON.parse(externes[0].corps).messages;
-  assert.match(content, /1,50 € TTC pour 24 h/);
+  assert.match(content, /1,50 € TTC, accès de 24 h/);
   assert.match(content, /joue en ce moment à : La Roue des Désirs/);
 });
 

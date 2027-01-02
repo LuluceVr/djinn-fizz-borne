@@ -10,6 +10,7 @@
   <link rel="icon" href="/images/a2i.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/carte.css" />
   <link rel="stylesheet" href="/main.css" />
+  <link rel="stylesheet" href="/soiree.css" />
 </head>
 <body>
   <header>
@@ -53,6 +54,12 @@
         <div class="suite" id="soirees"></div>
       </div>
     </section>
+
+    <!-- Téléphone qui a distribué les mains : tours, votes et scores du groupe (soiree.js) -->
+    <section data-vue="soiree" class="hidden">
+      <div id="tablee"></div>
+      <div class="suite"><button type="button" class="discret" id="btn-quitter-soiree">Retour à mes cartes</button></div>
+    </section>
   </main>
 
   <dialog id="grande" class="carte-ouverte" aria-label="Votre carte">
@@ -71,6 +78,7 @@
   <dialog id="soiree-dialog" aria-labelledby="soiree-titre">
     <h2 id="soiree-titre"></h2>
     <div class="joueurs" id="soiree-joueurs" role="group" aria-label="Nombre de joueurs"></div>
+    <div class="prenoms" id="soiree-noms"></div>
     <canvas class="hidden" id="soiree-qr" role="img" aria-label="QR code de la main secrète"></canvas>
     <p id="soiree-texte" role="status"></p>
     <a class="discret hidden" id="soiree-ici" target="_blank" rel="noopener">C'est ma main : l'ouvrir ici</a>
@@ -83,6 +91,7 @@
   <script src="/traductions.js"></script>
   <script src="/langue.js"></script>
   <script src="/carte.js"></script>
+  <script src="/soiree.js"></script>
   <script src="/main.js"></script>
 </body>
 </html>

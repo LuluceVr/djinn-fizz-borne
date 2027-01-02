@@ -52,6 +52,9 @@ dialog::backdrop { background: rgba(8, 4, 20, 0.94); }
 .carte-ouverte .prolonger { padding: 8px 12px; font-size: 0.88rem; }
 .joueurs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .joueurs button { width: 56px; height: 56px; border: 1px solid rgba(212, 175, 55, 0.5); border-radius: 14px; background: none; font: 600 1.3rem var(--serif); }
+.prenoms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.prenoms input { min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid rgba(212, 175, 55, 0.5); border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: #f8fafc; font: inherit; }
+.prenoms input::placeholder { color: var(--muted); }
 #soiree-qr { width: min(280px, 46dvh); height: min(280px, 46dvh); border-radius: 10px; }
 footer { padding: 10px 16px max(74px, calc(env(safe-area-inset-bottom) + 64px)); text-align: center; } /* en bas : place du badge Netlify */
 footer a { display: inline-flex; align-items: center; gap: 8px; color: #d9c58f; font: 500 0.8rem var(--serif); text-decoration: none; }

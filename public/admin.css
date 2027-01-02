@@ -62,7 +62,7 @@ nav a:hover, nav a[aria-current] { border-color: var(--or); color: var(--or-clai
 section { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 18px 22px; align-items: start; padding-bottom: 34px; margin-bottom: 34px; border-bottom: 1px solid var(--filet); }
 #lecteur { border: none; margin: 0; }
 :is(#code, #lecteur) .btn { justify-self: start; align-self: start; margin-top: 30px; }
-section > :is(h2, .intro, .large, .langues, #accueils, .erreur) { grid-column: 1 / -1; }
+section > :is(h2, .intro, .large, .langues, .erreur) { grid-column: 1 / -1; }
 section h2 { font-size: 1.55rem; }
 .intro { max-width: 46rem; margin-top: -10px; color: var(--sourdine); }
 .champ { display: grid; gap: 6px; align-content: start; }
@@ -85,9 +85,6 @@ section h2 { font-size: 1.55rem; }
 .langues { display: flex; flex-wrap: wrap; gap: 4px; }
 .langues button { min-height: 44px; padding: 6px 18px; border: none; border-bottom: 3px solid transparent; background: none; color: var(--sourdine); font-weight: 650; cursor: pointer; }
 .langues [aria-pressed="true"] { border-color: var(--or); color: var(--or-clair); }
-#accueils { display: grid; gap: 20px; }
-.parole { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 18px; align-items: start; }
-.parole img { grid-row: span 2; margin-top: 26px; border: 2px solid var(--filet); border-radius: 50%; }
 
 .atelier > footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; margin: 0 -24px; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--filet); background: var(--panneau); }
 .atelier > footer p { flex: 1; }
@@ -98,6 +95,35 @@ dialog::backdrop { background: rgba(8, 4, 20, 0.8); }
 #confirmation ul:empty { display: none; }
 #confirmation p { margin: 14px 0 20px; color: var(--sourdine); }
 #confirmation div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+/* ================= CERVEAU DU DJINN ================= */
+#cerveau section > #fiches-personnages, #liste-guides, #liste-garde-fous, .savoir, section > .avis { grid-column: 1 / -1; }
+.langues span { align-self: center; margin-right: 4px; color: var(--sourdine); }
+#fiches-personnages { display: grid; gap: 30px; }
+.personnage { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px 18px; align-items: center; }
+.personnage img { border: 2px solid var(--or); border-radius: 50%; }
+.personnage h3 { font: 600 1.3rem var(--serif); color: var(--or-clair); }
+.personnage-champs { grid-column: 2; display: grid; gap: 16px; }
+.personnage .btn { justify-self: start; margin-top: -6px; }
+.personnage textarea { min-height: 0; field-sizing: content; }
+.savoir summary, .guide summary { padding: 14px 4px; cursor: pointer; }
+.savoir summary { color: var(--or-clair); }
+.savoir pre { max-height: 32rem; padding: 18px 20px; overflow: auto; border-radius: 10px; background: rgba(0, 0, 0, 0.32); font: inherit; font-size: 0.95rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#liste-guides { border-top: 1px solid var(--filet); }
+.guide { border-bottom: 1px solid var(--filet); }
+.guide summary { font: 600 1.12rem/1.4 var(--serif); }
+.guide summary em { margin-left: 10px; color: var(--or); font: 600 0.9rem "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; }
+.guide-champs { display: grid; gap: 16px; padding: 6px 4px 24px; }
+.guide-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.guide-actions p { flex: 1; }
+.cadenas { width: 26px; height: 26px; margin-right: 10px; vertical-align: -3px; fill: none; stroke: var(--or); stroke-width: 2; stroke-linejoin: round; }
+#liste-garde-fous { display: grid; gap: 10px; max-width: 52rem; margin: 0; padding-left: 20px; }
+#liste-garde-fous li::marker { color: var(--or); }
+#essai { border: none; margin: 0; }
+#essai .btn { justify-self: start; }
+.essai-reponse { padding: 16px 20px; border: 1.5px solid var(--or); border-radius: 18px; background: rgba(31, 21, 56, 0.95); }
+#essai-texte { margin-bottom: 8px; font-size: 1.08rem; white-space: pre-line; }
+#essai-texte strong { color: var(--or-clair); }
 
 /* ================= JEUX, CARTES ET FORMULES ================= */
 .catalogue { padding: 24px 0 60px; }
@@ -202,8 +228,12 @@ legend { padding: 0 0 8px; font-weight: 650; }
   .trois textarea { min-height: 84px; }
 }
 @media (max-width: 760px) {
-  .onglets button { flex: 1; padding: 8px 6px; }
+  .onglets { overflow-x: auto; }
+  .onglets button { flex: 1 0 auto; padding: 8px 12px; }
   .montant { flex-basis: 100%; }
+  .personnage { grid-template-columns: 48px minmax(0, 1fr); }
+  .personnage img { width: 48px; height: 48px; }
+  .personnage-champs { grid-column: 1 / -1; }
   .editeur-champs { grid-template-columns: minmax(0, 1fr); }
   .traduire { flex-direction: column; align-items: flex-start; }
 
@@ -214,8 +244,6 @@ legend { padding: 0 0 8px; font-weight: 650; }
   .corps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   nav { position: static; display: flex; overflow-x: auto; border: none; border-bottom: 1px solid var(--filet); }
   nav a { flex-shrink: 0; margin: 0; padding: 10px 14px; border-left: none; border-bottom: 3px solid transparent; }
-  .parole { grid-template-columns: 48px minmax(0, 1fr); gap: 4px 12px; }
-  .parole img { width: 48px; height: 48px; }
   :is(#code, #lecteur) .btn { margin-top: 0; }
   .atelier > footer { flex-wrap: wrap; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
   .atelier > footer p { flex-basis: 100%; font-size: 0.94rem; }

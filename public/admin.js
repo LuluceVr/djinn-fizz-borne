@@ -1,23 +1,25 @@
-/* Administration : connexion, réglages avec brouillon, code caisse, lecteur Solo. Les jeux, cartes et formules sont dans
-   admin-catalogue.js, qui se sert de « Administration », rendu en bas. Aucun secret n'est gardé ici, hormis le jeton signé
+/* Administration : connexion, réglages et personnages avec brouillon, code caisse, lecteur Solo. Les guides et la zone d'essai
+   sont dans admin-cerveau.js, les jeux, cartes et formules dans admin-catalogue.js ; les deux se servent de « Administration », rendu en bas. Aucun secret n'est gardé ici, hormis le jeton signé
    de la session, oublié à la fermeture de l'onglet. Le serveur revérifie tout. */
 const Administration = (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const SESSION = "djinn_admin_v1";
   const RANG = { en: 0, es: 1 };
-  const ESPACES = {
-    animateur: ["L'Affiche Culte (écran d'accueil)", "animateur"],
-    jeux: ["Jeux Coquins", "animateur"],
-    professeur: ["Conseil Expert", "professeur"],
-    voyant: ["Horoscope", "voyant"]
+  const PERSONNAGES = {
+    animateur: ["L'Animateur", { animateur: "Mot d'accueil, à l'ouverture de la borne", jeux: "Mot d'accueil, dans les Jeux Coquins" }],
+    professeur: ["Le Professeur", { professeur: "Mot d'accueil, dans le Conseil Expert" }],
+    voyant: ["L'Astrologue", { voyant: "Mot d'accueil, dans l'Horoscope" }]
   };
-  const NOMS = { accueils: "Mots d'accueil" };
-  document.querySelectorAll("#reglages .champ, #reglages .bascule").forEach((c) => { NOMS[c.querySelector("input, select").id] = c.querySelector("label, b").textContent; });
-  const SIMPLES = Object.keys(NOMS).filter((nom) => nom !== "accueils");
+  const ESPACES = ["animateur", "jeux", "professeur", "voyant"];
+  const TRAITS = { personnalite: ["Personnalité", 1000, 5], ton: ["Ton", 300, 2] };
+  const COMPOSES = { accueils: "Mots d'accueil", personnalites: "Personnalité et ton des personnages" }; /* un objet par champ, écrits par ce script */
+  const NOMS = { ...COMPOSES };
+  document.querySelectorAll("#reglages .champ, #reglages .bascule").forEach((c) => { NOMS[c.querySelector("input, select, textarea").id] = c.querySelector("label, b").textContent; });
+  const SIMPLES = Object.keys(NOMS).filter((nom) => !COMPOSES[nom]);
 
   let jeton = null;
-  let serveur = null; /* { version, apercu, modifie, publies, brouillon, codeDefini } */
+  let serveur = null; /* { version, apercu, modifie, publies, brouillon, origine, codeDefini } */
   let accueils = {};
   let langue = "fr";
   let occupe = false;
@@ -51,7 +53,7 @@ const Administration = (() => {
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
-      fermer(`${data.error}${modifies().length ? " Vos modifications non enregistrées restent dans cet onglet." : ""}`);
+      fermer(`${data.error}${enCours() ? " Vos modifications non enregistrées restent dans cet onglet." : ""}`);
       return { ferme: true };
     }
     return res.ok ? data : { erreurs: {}, ...data, error: data.error || "Trop de demandes. Patientez une minute." };
@@ -77,7 +79,7 @@ const Administration = (() => {
     }
   });
   $("btn-quitter").addEventListener("click", async () => {
-    if (modifies().length && !await confirmer("Quitter sans enregistrer ?", "Quitter", "Les modifications de cette page seront perdues.")) return;
+    if (enCours() && !await confirmer("Quitter sans enregistrer ?", "Quitter", "Les modifications de cette page seront perdues.")) return;
     serveur = null;
     fermer();
   });
@@ -101,15 +103,18 @@ const Administration = (() => {
 
   /* ================= ONGLETS ================= */
   const suites = []; /* à refaire à chaque connexion */
-  const ONGLETS = ["reglages", "catalogue", "visuels"];
+  const apresEnvoi = []; /* après un brouillon ou une publication */
+  const gardiens = []; /* vrais si un autre script a une saisie non enregistrée */
+  const ONGLETS = ["reglages", "cerveau", "catalogue", "visuels"];
   function ouvrirOnglet(nom) {
     for (const o of ONGLETS) {
       $(`tab-${o}`).setAttribute("aria-selected", String(o === nom));
       $(`onglet-${o}`).classList.toggle("hidden", o !== nom);
     }
-    $("pied-reglages").classList.toggle("hidden", nom !== "reglages");
+    $("pied-reglages").classList.toggle("hidden", nom !== "reglages" && nom !== "cerveau"); /* un seul brouillon pour les deux */
   }
   ONGLETS.forEach((nom) => $(`tab-${nom}`).addEventListener("click", () => ouvrirOnglet(nom)));
+  document.querySelectorAll("[data-onglet]").forEach((b) => b.addEventListener("click", () => { ouvrirOnglet(b.dataset.onglet); scrollTo(0, 0); }));
   $("vers-formules").addEventListener("click", () => { ouvrirOnglet("catalogue"); $("cat-formules").scrollIntoView(); });
 
   /* ================= COÛT DES CRÉDITS IA ================= */
@@ -162,20 +167,31 @@ const Administration = (() => {
   }
 
   /* ================= FORMULAIRE ================= */
-  $("accueils").append(...Object.entries(ESPACES).map(([nom, [titre, portrait]]) => {
-    const bloc = Object.assign(document.createElement("div"), { className: "parole" });
-    const champ = Object.assign(document.createElement("textarea"), { id: `accueil-${nom}`, maxLength: 220 });
-    bloc.append(
-      Object.assign(document.createElement("img"), { src: `/images/portrait-${portrait}.jpg`, alt: "", width: 64, height: 64 }),
-      Object.assign(document.createElement("label"), { htmlFor: champ.id, textContent: titre }),
-      champ
-    );
-    champ.addEventListener("input", () => { (accueils[nom] ||= {})[langue] = champ.value; });
-    return bloc;
+  const noeud = (balise, champs = {}) => Object.assign(document.createElement(balise), champs);
+  $("fiches-personnages").append(...Object.entries(PERSONNAGES).map(([nom, [titre, accueilsDe]]) => {
+    const fiche = noeud("article", { className: "personnage" }), champs = noeud("div", { className: "personnage-champs" });
+    const origine = noeud("button", { type: "button", className: "btn petit", textContent: "Reprendre la personnalité et le ton d'origine" });
+    origine.addEventListener("click", () => {
+      for (const trait of Object.keys(TRAITS)) $(`${trait}-${nom}`).value = serveur.origine[nom][trait];
+      peindreEtat();
+    });
+    const champ = (id, texte, max, lignes) => {
+      const bloc = noeud("div", { className: "champ" }), zone = noeud("textarea", { id, maxLength: max, rows: lignes });
+      bloc.append(noeud("label", { htmlFor: id, textContent: texte }), zone);
+      return [bloc, zone];
+    };
+    champs.append(...Object.entries(TRAITS).map(([trait, [texte, max, lignes]]) => champ(`${trait}-${nom}`, texte, max, lignes)[0]), origine,
+      ...Object.entries(accueilsDe).map(([espace, texte]) => {
+        const [bloc, zone] = champ(`accueil-${espace}`, texte, 220, 2);
+        zone.addEventListener("input", () => { (accueils[espace] ||= {})[langue] = zone.value; });
+        return bloc;
+      }));
+    fiche.append(noeud("img", { src: `/images/portrait-${nom}.jpg`, alt: "", width: 64, height: 64 }), noeud("h3", { textContent: titre }), champs);
+    return fiche;
   }));
 
   function peindreAccueils() {
-    for (const nom of Object.keys(ESPACES)) {
+    for (const nom of ESPACES) {
       const champ = $(`accueil-${nom}`), fr = accueils[nom]?.fr?.trim();
       champ.value = accueils[nom]?.[langue] || "";
       champ.lang = langue;
@@ -191,6 +207,7 @@ const Administration = (() => {
       if (champ.type === "checkbox") champ.checked = valeurs[nom];
       else champ.value = "secondes" in champ.dataset ? valeurs[nom] / 60 : valeurs[nom];
     }
+    for (const nom of Object.keys(PERSONNAGES)) for (const trait of Object.keys(TRAITS)) $(`${trait}-${nom}`).value = valeurs.personnalites?.[nom]?.[trait] || serveur.origine[nom][trait];
     accueils = structuredClone(valeurs.accueils || {});
     peindreAccueils();
   }
@@ -204,16 +221,23 @@ const Administration = (() => {
       else valeurs[nom] = "secondes" in champ.dataset ? Math.round(champ.valueAsNumber * 60) : champ.valueAsNumber; /* vide : refusé par le serveur */
     }
     valeurs.accueils = {};
-    for (const nom of Object.keys(ESPACES)) for (const l of ["fr", "en", "es"]) {
+    for (const nom of ESPACES) for (const l of ["fr", "en", "es"]) {
       const phrase = (accueils[nom]?.[l] || "").replace(/\s+/g, " ").trim();
       if (phrase) (valeurs.accueils[nom] ||= {})[l] = phrase;
+    }
+    /* Vide, ou laissé tel quel : le texte d'origine */
+    valeurs.personnalites = {};
+    for (const nom of Object.keys(PERSONNAGES)) for (const trait of Object.keys(TRAITS)) {
+      const texte = $(`${trait}-${nom}`).value.trim();
+      if (texte && texte !== serveur.origine[nom][trait]) (valeurs.personnalites[nom] ||= {})[trait] = texte;
     }
     return valeurs;
   }
 
-  const phrases = (a) => JSON.stringify(Object.keys(ESPACES).map((nom) => ["fr", "en", "es"].map((l) => a?.[nom]?.[l] || "")));
-  const differents = (a, b) => Object.keys(NOMS).filter((nom) => (nom === "accueils" ? phrases(a[nom]) !== phrases(b[nom]) : !Object.is(a[nom], b[nom])));
+  const aPlat = (objet) => JSON.stringify(Object.entries(objet || {}).flatMap(([nom, textes]) => Object.entries(textes).map((t) => [nom, ...t].join("|"))).sort());
+  const differents = (a, b) => Object.keys(NOMS).filter((nom) => (COMPOSES[nom] ? aPlat(a[nom]) !== aPlat(b[nom]) : !Object.is(a[nom], b[nom])));
   const modifies = () => (serveur ? differents(lire(), serveur.brouillon || serveur.publies) : []);
+  const enCours = () => modifies().length > 0 || gardiens.some((f) => f());
 
   function recevoir(data) {
     serveur = data;
@@ -229,9 +253,9 @@ const Administration = (() => {
   function signaler(erreurs) {
     document.querySelectorAll("#reglages .erreur:not([data-erreur])").forEach((e) => e.remove());
     document.querySelectorAll("#reglages [aria-invalid]").forEach((e) => { e.removeAttribute("aria-invalid"); e.removeAttribute("aria-describedby"); });
-    document.querySelector('[data-erreur="accueils"]').textContent = erreurs.accueils || "";
+    for (const nom of Object.keys(COMPOSES)) document.querySelector(`[data-erreur="${nom}"]`).textContent = erreurs[nom] || "";
     for (const [nom, message] of Object.entries(erreurs)) {
-      const champ = nom !== "accueils" && $(nom);
+      const champ = !COMPOSES[nom] && $(nom);
       if (!champ) continue;
       const p = Object.assign(document.createElement("p"), { className: "erreur", id: `erreur-${nom}`, textContent: message });
       champ.setAttribute("aria-invalid", "true");
@@ -239,7 +263,9 @@ const Administration = (() => {
       (champ.closest(".unite") || champ).after(p);
     }
     const [premier] = Object.keys(erreurs);
-    if (premier) (premier === "accueils" ? $("accueil-animateur") : $(premier)).focus();
+    if (!premier) return;
+    ouvrirOnglet(COMPOSES[premier] ? "cerveau" : "reglages");
+    $({ accueils: "accueil-animateur", personnalites: "personnalite-animateur" }[premier] || premier).focus();
   }
 
   function peindreEtat(message = "") {
@@ -252,8 +278,9 @@ const Administration = (() => {
     $("btn-abandonner").classList.toggle("hidden", !enAttente);
   }
   $("reglages").addEventListener("input", () => { peindreEtat(); peindreCouts(); });
-  $("reglages").addEventListener("submit", (e) => e.preventDefault());
-  window.addEventListener("beforeunload", (e) => { if (jeton && modifies().length) e.preventDefault(); });
+  $("cerveau").addEventListener("input", () => peindreEtat());
+  for (const id of ["reglages", "cerveau"]) $(id).addEventListener("submit", (e) => e.preventDefault());
+  window.addEventListener("beforeunload", (e) => { if (jeton && enCours()) e.preventDefault(); });
 
   /* ================= ENREGISTRER ================= */
   function confirmer(titre, action, texte, liste = []) {
@@ -283,6 +310,7 @@ const Administration = (() => {
     }
     recevoir(data);
     peindreEtat(succes);
+    apresEnvoi.forEach((f) => f());
     return data;
   }
 
@@ -323,9 +351,9 @@ const Administration = (() => {
       else a.removeAttribute("aria-current");
     });
   }), { rootMargin: "-10% 0px -75% 0px" });
-  document.querySelectorAll("#onglet-reglages section").forEach((s) => vigie.observe(s));
+  document.querySelectorAll(".corps section").forEach((s) => vigie.observe(s));
 
-  if (jeton) queueMicrotask(entrer); /* après admin-catalogue.js */
+  if (jeton) queueMicrotask(entrer); /* après les autres scripts */
   else montrer("connexion");
-  return { requete, confirmer, suivreVersion, euros, surConnexion: (f) => suites.push(f) };
+  return { requete, confirmer, suivreVersion, euros, lire, surConnexion: (f) => suites.push(f), surEnvoi: (f) => apresEnvoi.push(f), garder: (f) => gardiens.push(f) };
 })();

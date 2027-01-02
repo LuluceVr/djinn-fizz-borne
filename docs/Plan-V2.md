@@ -138,7 +138,7 @@ Le tchat a reçu une limite d'appels et un contrôle de l'historique à l'étape
 | 2 (fait) | Base, connexion `/admin`, réglages, propagation, bouton de transfert, verrouillage | Connexion, changement du mot de passe pendant une partie payée |
 | 3 (fait) | Jeux, cartes, formules, TVA, lecteur Solo, tirage vérifié | Un vrai paiement, puis une partie complète |
 | 4 (fait, sauf la marque) | Images, coffrets, costumes, affiches, style des transitions. Le logo et l'enseigne restent à faire. | Vos visuels, puis un faux fichier image refusé |
-| 5 | Cerveau du Djinn | Une série de questions types |
+| 5 (fait) | Cerveau du Djinn, Soirée tour par tour sur l'écran maître, réponses au fil de l'eau | Une soirée complète, puis une série de questions types dans la zone d'essai |
 
 Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 126 mm, et marge de sécurité) reste un chantier séparé, avec l'export PDF.
 
@@ -158,3 +158,13 @@ Le gabarit d'impression (carte de 70 × 120 mm, 3 mm de fond perdu, soit 76 × 1
 **Compteurs indisponibles.** Si les compteurs anti-abus ne répondent plus, la dictée et la voix sont bloquées, et le tchat garde 20 questions par heure et par serveur en marche.
 
 **Enregistrements du catalogue.** Jeux, formules, taux et cartes changent tout de suite, sans brouillon : une ligne en préparation reste masquée. Rien ne se supprime, sauf un visuel envoyé, masqué et inutilisé. Le style choisi sur la borne agit aussi tout de suite, même depuis un aperçu.
+
+## 9. Étape 5, règles retenues
+
+**Soirée.** Les téléphones des joueurs ne parlent pas à l'écran maître : il affiche le joueur actif, reçoit le vote du groupe et tient les scores, sans jamais connaître la carte. Autant de tours que de cartes par main (5 au départ). « Nouvelle partie » remet à zéro tours et scores, sans appel au serveur. Le même code (`public/soiree.js`) sert sur la borne et sur le téléphone qui a distribué les mains.
+
+**Cerveau du Djinn.** Personnalités, tons, mots d'accueil et services passent par le brouillon. Les guides, partagés avec Personal Shopper, changent aussitôt dans les deux : leur vecteur de recherche est recalculé au même moment, et l'ancienne version reste dans `sauvegarde.guides_experts_versions`. Boutique, jeux, règles et tarifs sont lus dans la base à chaque question.
+
+**Garde-fous.** Écrits dans `netlify/lib/cerveau.mjs`, après tous les textes modifiables. Le rappel sur les poppers est vérifié après chaque réponse, pour tous les personnages ; si le sujet est abordé, la réponse s'affiche d'un coup, jamais sans son rappel.
+
+**Sans IA.** Salutations, « Merci » et « Ça va ? » ont leurs réponses dans `public/repliques.js`, avec les phrases d'attente. Elles ne sont pas lues à voix haute : la voix est un appel payant.
