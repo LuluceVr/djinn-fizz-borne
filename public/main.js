@@ -11,7 +11,8 @@
   let prenom = "";
   try { prenom = decodeURIComponent(prenomBrut).slice(0, 20); } catch { /* adresse abîmée : sans prénom */ }
 
-  let jeu = null; /* { sorte, fin, cartes, jeux, jouees: [numéros], distribuees: { jeu: [numéros des cartes de Soirée] } } */
+  let jeu = null; /* { sorte, fin, cartes, jeux, jouees: [numéros], distribuees: { jeu: [numéros des cartes de Soirée] },
+                      soiree: { jeu, mains, table } : la partie en cours, si ce téléphone a distribué les mains } */
   let paquet = ""; /* plusieurs jeux de cartes dans la formule : celui qui est ouvert */
   let pile = "main";
   let niveau = "Tendre";
@@ -31,7 +32,7 @@
 
   function voir(vue) {
     document.querySelectorAll("[data-vue]").forEach((v) => v.classList.toggle("hidden", v.dataset.vue !== vue));
-    $("btn-cacher").classList.toggle("hidden", vue !== "main");
+    $("btn-cacher").classList.toggle("hidden", !["main", "soiree"].includes(vue));
   }
   function dire(texte, reessayer = false) {
     ecrire($("message"), texte);
@@ -134,7 +135,9 @@
     $("prolonger").classList.add("hidden");
     $("btn-rejouer").classList.toggle("hidden", !jeu.jouees.length);
     ecrire($("btn-rejouer"), duo ? "Nouvelle partie" : "Reprendre toutes mes cartes");
-    $("soirees").replaceChildren(...(duo ? soirees() : []).map((j) => {
+    const reprise = jeu.soiree && ecrire(Object.assign(document.createElement("button"), { type: "button", className: "btn" }), "Reprendre la soirée");
+    reprise?.addEventListener("click", ouvrirTablee);
+    $("soirees").replaceChildren(...reprise ? [reprise] : [], ...(duo ? soirees() : []).map((j) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: vides ? "btn" : "discret" });
       ecrire(b, "{titre} : distribuer, de {min} à {max}", { titre: () => titreDe(j), min: j.joueurs[0], max: j.joueurs[1] });
       b.addEventListener("click", () => ouvrirSoiree(j));
@@ -199,25 +202,35 @@
   });
 
   /* ================= SOIRÉE DISTRIBUÉE PAR CE TÉLÉPHONE ================= */
-  let mains = [], rang = -1, joueurs = 4, enCours = false, soiree = SOIREE_ORIGINE;
+  /* Ce téléphone devient l'écran maître : il affiche les QR codes, puis les tours, les votes et les scores (soiree.js). Seule la
+     distribution demande le réseau. La partie est gardée ici : la page fermée ou rechargée, elle se reprend. */
+  const LONGUEUR = 12;
+  let rang = -1, joueurs = 4, enCours = false, seul = false, soiree = SOIREE_ORIGINE; /* rang -1 : prénoms ; seul : un seul QR code à remontrer */
+  const noms = [];
   const sDialogue = $("soiree-dialog");
 
   function peindreSoiree(texte = "") {
-    const choix = rang < 0, derniere = rang === mains.length - 1;
-    ecrire($("soiree-titre"), choix ? "Combien de joueurs ?" : "Main {i} sur {n}", { i: rang + 1, n: mains.length });
+    const choix = rang < 0, mains = jeu.soiree?.mains || [], joueur = !choix && jeu.soiree.table.joueurs[rang];
+    if (choix) ecrire($("soiree-titre"), "Qui joue ce soir ?");
+    else ecrire($("soiree-titre"), "{nom}, à vous !", { nom: () => joueur.nom || tr("N° {n}", { n: rang + 1 }) });
     $("soiree-joueurs").classList.toggle("hidden", !choix);
     $("soiree-joueurs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.textContent) === joueurs)));
+    $("soiree-noms").classList.toggle("hidden", !choix);
+    $("soiree-noms").querySelectorAll("input").forEach((champ, i) => champ.classList.toggle("hidden", i >= joueurs));
     $("soiree-qr").classList.toggle("hidden", choix);
     $("soiree-ici").classList.toggle("hidden", choix);
-    ecrire($("soiree-texte"), texte || (choix ? "Chacun recevra {n} cartes secrètes sur son téléphone, jusqu'à la fin de votre accès." : "Un seul joueur scanne ce QR code, puis passez au suivant."), { n: soiree.reglages.cartes_par_main });
-    ecrire($("soiree-suite"), choix ? "Distribuer" : derniere ? "Terminé" : "Main suivante");
+    if (texte || choix) ecrire($("soiree-texte"), texte || "Prénoms facultatifs. Chacun recevra {n} cartes secrètes sur son téléphone, jusqu'à la fin de votre accès.", { n: soiree.reglages.cartes_par_main });
+    else ecrire($("soiree-texte"), "Main {i} sur {n}. Un seul joueur scanne ce QR code.", { i: rang + 1, n: mains.length });
+    ecrire($("soiree-fermer"), choix ? "Fermer" : "Passer ce joueur");
+    ecrire($("soiree-suite"), choix ? "Distribuer" : "C'est scanné");
     $("soiree-suite").disabled = enCours;
     if (choix) return QR.effacer($("soiree-qr"));
-    const adresse = `${location.origin}/main.html#${mains[rang]}${Langue.code === "fr" ? "" : `~~${Langue.code}`}`;
+    const adresse = `${location.origin}/main.html#${[mains[rang], encodeURIComponent(joueur.nom), Langue.code === "fr" ? "" : Langue.code].join("~").replace(/~+$/, "")}`;
     QR.dessiner($("soiree-qr"), adresse, { niveau: "Q" });
     $("soiree-ici").href = adresse;
   }
   function ouvrirSoiree(choisie) {
+    if (jeu.fin <= Date.now()) return perime();
     soiree = choisie;
     const [min, max] = soiree.joueurs;
     joueurs = Math.min(max, Math.max(min, joueurs));
@@ -226,20 +239,23 @@
       b.addEventListener("click", () => { joueurs = min + i; peindreSoiree(); });
       return b;
     }));
-    mains = [];
+    $("soiree-noms").replaceChildren(...Array.from({ length: max }, (_, i) => {
+      const champ = Object.assign(document.createElement("input"), { type: "text", maxLength: LONGUEUR, value: noms[i] || "", autocomplete: "off", placeholder: tr("Joueur {n}", { n: i + 1 }) });
+      champ.setAttribute("aria-label", champ.placeholder);
+      champ.addEventListener("input", () => { noms[i] = champ.value; });
+      return champ;
+    }));
     rang = -1;
     peindreSoiree();
     sDialogue.showModal();
   }
-  $("soiree-fermer").addEventListener("click", () => sDialogue.close());
-  sDialogue.addEventListener("close", () => QR.effacer($("soiree-qr")));
+  sDialogue.addEventListener("close", () => {
+    QR.effacer($("soiree-qr"));
+    if (jeu?.soiree && rang >= 0) ouvrirTablee(); /* fermé au milieu de la distribution : les prénoms y redonnent leur QR code */
+  });
   const dejaVues = () => (Array.isArray(jeu.distribuees) ? jeu.distribuees : jeu.distribuees?.[soiree.id]) || [];
-  $("soiree-suite").addEventListener("click", async () => {
-    if (enCours) return;
-    if (rang >= 0) {
-      if (++rang === mains.length) return sDialogue.close();
-      return peindreSoiree();
-    }
+
+  async function distribuer() {
     enCours = true;
     peindreSoiree("Le Djinn mélange…");
     let refus = "";
@@ -248,10 +264,12 @@
       if (res.status === 403) return perime();
       if (!res.ok) throw new Error(`statut ${res.status}`);
       const data = await res.json();
-      mains = data.mains;
       jeu.distribuees = { ...(Array.isArray(jeu.distribuees) ? {} : jeu.distribuees), [soiree.id]: data.distribuees };
+      jeu.soiree = { jeu: soiree.id, mains: data.mains, table: Soiree.nouvelle(Array.from({ length: joueurs }, (_, i) => noms[i] || ""), soiree.reglages.cartes_par_main) };
       enregistrer();
       rang = 0;
+      seul = false;
+      if (!sDialogue.open) ouvrirTablee();
     } catch (err) {
       console.error("Distribution :", err.message);
       refus = "La distribution demande une connexion. Réessayez dans un instant.";
@@ -259,7 +277,38 @@
       enCours = false;
       if (sDialogue.open) peindreSoiree(refus);
     }
-  });
+  }
+  function repondre(present) {
+    Soiree.presence(jeu.soiree.table, rang, present);
+    enregistrer();
+    if (seul || rang === jeu.soiree.mains.length - 1) return sDialogue.close();
+    rang++;
+    peindreSoiree();
+  }
+  $("soiree-suite").addEventListener("click", () => { if (rang >= 0) repondre(true); else if (!enCours) distribuer(); });
+  $("soiree-fermer").addEventListener("click", () => { if (rang >= 0) repondre(false); else sDialogue.close(); });
+
+  function ouvrirTablee() {
+    if (jeu.fin <= Date.now()) return perime();
+    Soiree.peindre($("tablee"), jeu.soiree.table, {
+      classes: ["btn", "discret"],
+      montrerQr(i) { rang = i; seul = true; peindreSoiree(); sDialogue.showModal(); },
+      changer() {
+        const { joueurs: gardes } = jeu.soiree.table;
+        noms.splice(0, noms.length, ...gardes.map((j) => j.nom));
+        joueurs = gardes.length;
+        ouvrirSoiree(soirees().find((j) => j.id === jeu.soiree.jeu) || soirees()[0]);
+      },
+      apres(evenement) {
+        if (["reussi", "coeur", "podium"].includes(evenement)) navigator.vibrate?.(evenement === "podium" ? [120, 60, 220] : 40);
+        enregistrer();
+        ouvrirTablee();
+      }
+    });
+    voir("soiree");
+    scrollTo(0, 0);
+  }
+  $("btn-quitter-soiree").addEventListener("click", () => { voir("main"); peindre(); });
 
   /* Un autre QR code scanné dans le même onglet ne change que la fin de l'adresse */
   addEventListener("hashchange", () => location.reload());
@@ -267,6 +316,7 @@
   /* La langue reste dans l'adresse : la page rouverte sans réseau, ou le lien partagé, la retrouve */
   Langue.surChangement(() => {
     if (jeu && !document.querySelector('[data-vue="main"]').classList.contains("hidden")) peindre();
+    if (jeu?.soiree && !document.querySelector('[data-vue="soiree"]').classList.contains("hidden")) ouvrirTablee();
     if (jeton) history.replaceState(null, "", `#${[jeton, prenomBrut, Langue.code].join("~")}`);
   });
   if (langueRecue) Langue.choisir(langueRecue);

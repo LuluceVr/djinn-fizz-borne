@@ -113,7 +113,8 @@ const btnVoice = document.getElementById("btn-voice");
 /* ================= BULLE DU DJINN ================= */
 /* Le texte vient aussi de l'IA et des noms de fichiers : il est échappé, seul **gras** est mis en forme */
 let bulle = ""; /* phrase française du code, ou réponse de l'IA telle quelle */
-function ecrireBulle(texte) {
+function ecrireBulle(texte, suite = false) { /* « suite » : la même réponse, avec quelques mots de plus */
+  const lecture = suite ? speechBubble.scrollTop : 0;
   bulle = texte;
   speechBubble.textContent = "";
   /* L'invitation « Ask me in your language » n'accompagne que les mots d'accueil */
@@ -121,7 +122,7 @@ function ecrireBulle(texte) {
   typo(tr(texte)).split(/\*\*(.+?)\*\*/).forEach((morceau, i) => {
     speechBubble.append(i % 2 ? Object.assign(document.createElement("strong"), { textContent: morceau }) : morceau);
   });
-  speechBubble.scrollTop = 0;
+  speechBubble.scrollTop = lecture;
 }
 
 /* ================= EXPRESSIONS FORTE DU DJINN (PAR PERSONA) ================= */
@@ -925,8 +926,7 @@ modeBtns.forEach((btn) => {
     faireTaire();
     afficherPersona(mode);
     chatHistory = [];
-    demandeTchat++;
-    question = null;
+    abandonnerQuestion();
     if (quitteLaPose) {
       stopCamera();
       oublierSelfie();
@@ -937,6 +937,34 @@ modeBtns.forEach((btn) => {
     speakText(personaConfig[mode].welcome);
   });
 });
+
+const ATTENTE_MS = 2000; /* une phrase d'attente toutes les 2 secondes */
+let attenteTchat = null; /* { minuterie, annulation } de la question en cours */
+function finirAttente() {
+  clearInterval(attenteTchat?.minuterie);
+  speechBubble.removeAttribute("aria-busy");
+}
+/* La question en cours ne sera plus affichée : le serveur est prévenu, et l'IA s'arrête d'écrire */
+function abandonnerQuestion() {
+  demandeTchat++;
+  question = null;
+  finirAttente();
+  attenteTchat?.annulation.abort();
+  attenteTchat = null;
+}
+/* Phrases d'attente du personnage, tant que rien d'autre ne s'écrit dans la bulle */
+function faireAttendre() {
+  finirAttente();
+  const phrase = Repliques.attente(currentPersona);
+  let rang = 0;
+  speechBubble.setAttribute("aria-busy", "true"); /* lecteur d'écran : seule la réponse est lue */
+  ecrireBulle(phrase(0));
+  attenteTchat = { annulation: new AbortController(), minuterie: setInterval(() => {
+    if (bulle !== phrase(rang)) return finirAttente();
+    ecrireBulle(phrase(++rang));
+  }, ATTENTE_MS) };
+  return attenteTchat.annulation.signal;
+}
 
 let demandeTchat = 0; /* seule la dernière question posée reçoit sa réponse à l'écran */
 let question = null; /* la dernière, avec l'échange qui la précède : un changement de drapeau la repose */
@@ -970,8 +998,7 @@ function fermerOracle() {
   document.getElementById("consigne-signes").classList.remove("hidden");
 }
 document.getElementById("btn-autre-signe").addEventListener("click", () => {
-  demandeTchat++; /* une prédiction encore attendue ne rouvre pas la carte */
-  question = null;
+  abandonnerQuestion(); /* une prédiction encore attendue ne rouvre pas la carte */
   faireTaire();
   fermerOracle();
   speakText("Un autre signe ? Touchez-le, les astres n'attendent que lui.");
@@ -1024,27 +1051,81 @@ function fermerProduits() {
 }
 document.getElementById("btn-produits-retour").addEventListener("click", fermerProduits);
 
+/* Lit la réponse au fil de l'eau (une ligne JSON par envoi, voir chat.mjs) */
+async function lireFlux(res, recevoir) {
+  const lecteur = res.body.getReader(), decodeur = new TextDecoder();
+  let reste = "";
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    const lignes = (reste + (done ? "\n" : decodeur.decode(value, { stream: true }))).split("\n");
+    reste = lignes.pop();
+    for (const ligne of lignes) if (ligne) recevoir(JSON.parse(ligne));
+    if (done) return;
+  }
+}
+
+/* Réponse immédiate, sans IA ni réseau : « Bonjour », « Merci », « Ça va ? »… Dans la langue de la formule, sauf drapeau touché. */
+let repliqueEclair = null; /* { phrase, dite } : un changement de drapeau la traduit */
+function repondreAussitot(text) {
+  const eclair = Repliques.eclair(text, currentPersona);
+  if (!eclair) return false;
+  abandonnerQuestion();
+  faireTaire();
+  const { phrase } = eclair, dite = (!Langue.choisie && TRADUCTIONS[phrase][{ en: 0, es: 1 }[eclair.langue]]) || phrase;
+  repliqueEclair = { phrase, dite };
+  pendingWink = true;
+  speakText(phrase, null, dite);
+  return true;
+}
+
 /* « bouton » : question toute prête, déjà dans la langue de l'écran. Le Djinn n'a pas à la deviner. */
 async function sendChatMessage(text, bouton = false) {
   if (!text.trim() || generation) return;
   if (envoiDictee) chatInput.value = ""; /* une envie touchée pendant la relecture remplace la dictée */
   abandonnerEnvoi();
-  const demande = ++demandeTchat;
+  if (!bouton && repondreAussitot(text)) return;
+  abandonnerQuestion();
+  const demande = demandeTchat;
   const posee = question = { text, avant: [...chatHistory], reponse: null, signe: currentPersona === "voyant" ? signeDit(text) : null };
   if (posee.signe) montrerOracle(posee.signe);
   else if (currentPersona === "voyant") fermerOracle();
-  ecrireBulle("Djinn Fizz consulte sa lampe…");
-  const thinkingStart = Date.now(); /* pour garantir une réflexion bien visible */
-  pendingWink = false;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio = null;
-  }
-  /* Expression « Réflexion » pendant toute l'attente de la réponse */
-  haltMouth();
-  clearExpression();
+  faireTaire();
+  /* Expression « Réflexion », aura et perles de pensée pendant toute l'attente */
   djinnImg.src = currentExpressionSprite("reflexion");
-  setThinking(true); /* aura pulsée + perles de pensée pendant l'attente /api/chat */
+  setThinking(true);
+  const signal = faireAttendre();
+
+  let recu = "", fin = null, dite = !voiceEnabled, pinceau = null; /* la bulle est repeinte au plus 15 fois par seconde */
+  const peindre = () => {
+    pinceau = null;
+    if (demande !== demandeTchat) return; /* question remplacée, ou client parti */
+    const gras = recu.split("**").length % 2 === 0; /* un **gras** pas encore refermé */
+    ecrireBulle(gras ? `${recu}**`.replace(/\*\*\*\*$/, "") : recu, true);
+  };
+  const commencer = () => { /* premiers mots : le Djinn cesse de réfléchir et parle */
+    finirAttente();
+    speechBubble.setAttribute("aria-busy", "true");
+    speechBubble.scrollTop = 0;
+    setThinking(false);
+    if (voiceEnabled) clearExpression(); /* la bouche attend la voix */
+    else startMouthAnimation();
+  };
+  const conclure = ({ reply, produits }) => {
+    clearTimeout(pinceau);
+    finirAttente();
+    setThinking(false);
+    chatHistory.push({ role: "user", content: text }, { role: "assistant", content: reply });
+    if (posee.signe) {
+      posee.reponse = "Les astres ont parlé. Lisez votre carte.";
+      montrerOracle(posee.signe, reply.replaceAll("**", ""));
+    } else posee.reponse = reply;
+    if (currentPersona === "professeur") montrerProduits(produits);
+    pendingWink = true; /* clin d'œil à la fin de la réplique */
+    if (!recu && !voiceEnabled) return speakText(reply, null, posee.reponse);
+    ecrireBulle(posee.reponse, !!recu);
+    if (voiceEnabled) clearExpression(); /* la bouche attend la voix */
+    else mouthStopTimer = setTimeout(stopMouthAnimation, 700);
+  };
 
   try {
     const res = await fetch("/api/chat", {
@@ -1057,48 +1138,41 @@ async function sendChatMessage(text, bouton = false) {
         langue: Langue.code,
         langueChoisie: bouton || Langue.choisie,
         jeu: currentPersona === "jeux" ? Jeux.numero : undefined,
-        voice: voiceEnabled
-      })
+        voice: voiceEnabled,
+        flux: true
+      }),
+      signal
     });
-
-    const data = await res.json();
-    if (demande !== demandeTchat) return;
-    if (!res.ok) throw Object.assign(new Error(data.error), { statut: res.status });
-    const reply = data.reply || "Abracadabra ! Répétez votre souhait ?";
-    chatHistory.push({ role: "user", content: text });
-    chatHistory.push({ role: "assistant", content: reply });
-
-    pendingWink = true; /* clin d'œil à la fin de la réplique */
-    /* Garantit au minimum 1,5 s d'expression « Réflexion » avant la réplique,
-       même si la réponse arrive très vite (évite le clignotement) */
-    const minThinkMs = 1500;
-    const elapsed = Date.now() - thinkingStart;
-    const waitMs = Math.max(0, minThinkMs - elapsed);
-    setTimeout(() => {
+    if (!res.ok) throw Object.assign(new Error((await res.json().catch(() => ({}))).error), { statut: res.status });
+    await lireFlux(res, (ligne) => {
       if (demande !== demandeTchat) return;
-      if (posee.signe) {
-        posee.reponse = "Les astres ont parlé. Lisez votre carte.";
-        montrerOracle(posee.signe, reply.replaceAll("**", ""));
-      } else posee.reponse = reply;
-      if (currentPersona === "professeur") montrerProduits(data.produits);
-      speakText(reply, data.audioBase64 || null, posee.reponse);
-    }, waitMs);
+      if (ligne.m && !posee.signe) { /* l'horoscope attend d'être entier : sa carte ajuste la taille du texte une seule fois */
+        if (!recu) commencer();
+        recu += ligne.m;
+        pinceau ||= setTimeout(peindre, 66);
+      } else if (ligne.fin) {
+        fin = ligne.fin;
+        conclure(fin);
+      } else if (ligne.audio && bulle === posee.reponse) {
+        dite = true;
+        speakText(fin.reply, ligne.audio, posee.reponse);
+      }
+    });
+    if (demande !== demandeTchat) return;
+    if (!fin) throw new Error("réponse interrompue");
+    if (!dite && bulle === posee.reponse) speakText(fin.reply, null, posee.reponse); /* la voix n'est pas venue */
   } catch (err) {
     if (demande !== demandeTchat) return;
+    clearTimeout(pinceau);
+    finirAttente();
+    setThinking(false);
+    if (fin) return; /* la réponse est à l'écran : seule la voix manque */
     question = null;
     if (posee.signe) fermerOracle();
-    const elapsedErr = Date.now() - thinkingStart;
-    const waitErrMs = Math.max(0, 1500 - elapsedErr);
-    setTimeout(() => {
-      if (demande !== demandeTchat) return;
-      clearExpression();
-      pendingWink = true;
-      speakText(err.statut === 429 ? "Que de questions ! Laissez ma lampe refroidir un moment, puis reprenons."
-        : "Un léger nuage de fumée brouille la connexion. Réessayez dans un instant !");
-    }, waitErrMs);
-  } finally {
-    /* La réponse (ou l'erreur) est arrivée : on retire l'effet réflexion */
-    if (demande === demandeTchat) setThinking(false);
+    clearExpression();
+    pendingWink = true;
+    speakText(err.statut === 429 ? "Que de questions ! Laissez ma lampe refroidir un moment, puis reprenons."
+      : "Un léger nuage de fumée brouille la connexion. Réessayez dans un instant !");
   }
 }
 
@@ -1243,6 +1317,7 @@ async function dicter() {
   if (dictee) return dictee.arreter();
   if (generation) return;
   abandonnerEnvoi(); /* le micro touché pendant la relecture : on redit la phrase */
+  abandonnerQuestion(); /* et rien ne s'écrit par-dessus « Je vous écoute… » */
   const annulation = new AbortController(), { signal } = annulation;
   const courante = dictee = { annulation, arreter: () => annulation.abort() };
   const finir = () => {
@@ -1439,7 +1514,7 @@ Langue.surChangement(() => {
   peindreAmorce();
   peindreCoordonnees();
   if (envoiDictee) return corrigerEnvoi(); /* drapeau touché pendant la relecture : plus rien ne part sans un nouveau geste */
-  ecrireBulle(bulle);
+  ecrireBulle(repliqueEclair?.dite === bulle ? repliqueEclair.phrase : bulle);
   /* Réponse de l'IA affichée, lue ou attendue : le Djinn la redonne dans la nouvelle langue */
   if (!question || dictee || generation || (question.reponse !== null && bulle !== question.reponse)) return;
   chatHistory = question.avant;
@@ -1507,8 +1582,7 @@ reglagesDialog.addEventListener("close", () => { accesReglages = null; });
 /* ================= CLIENT SUIVANT : PLUS AUCUNE TRACE ================= */
 function clientSuivant() {
   visite++;
-  demandeTchat++;
-  question = null;
+  abandonnerQuestion();
   generation?.abort();
   generation = null;
   clearInterval(progressTimer);

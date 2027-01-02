@@ -31,10 +31,11 @@
       <button type="button" class="btn" id="btn-quitter">Se déconnecter</button>
     </header>
 
-    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier », le code caisse, le lecteur Solo et les onglets des jeux et des visuels agissent sur la vraie boutique.</p>
+    <p class="avis hidden" id="avis-apercu"><strong>Vous êtes dans un aperçu.</strong> Le brouillon ne s'affiche qu'ici, pour l'essayer. « Publier », le code caisse, le lecteur Solo, les guides produits et les onglets des jeux et des visuels agissent sur la vraie boutique.</p>
 
     <div class="onglets" role="tablist" aria-label="Administration">
       <button type="button" role="tab" id="tab-reglages" aria-controls="onglet-reglages" aria-selected="true">Réglages</button>
+      <button type="button" role="tab" id="tab-cerveau" aria-controls="onglet-cerveau" aria-selected="false">Cerveau du Djinn</button>
       <button type="button" role="tab" id="tab-catalogue" aria-controls="onglet-catalogue" aria-selected="false">Jeux, cartes et formules</button>
       <button type="button" role="tab" id="tab-visuels" aria-controls="onglet-visuels" aria-selected="false">Visuels</button>
     </div>
@@ -42,7 +43,6 @@
     <div class="corps" id="onglet-reglages" role="tabpanel" aria-labelledby="tab-reglages">
       <nav aria-label="Rubriques">
         <a href="#boutique">Boutique</a>
-        <a href="#accueil">Mots d'accueil</a>
         <a href="#apparence">Apparence</a>
         <a href="#dictee">Dictée au micro</a>
         <a href="#jeux">Jeux et paiement</a>
@@ -56,7 +56,7 @@
         <form id="reglages" novalidate>
           <section id="boutique">
             <h2>Boutique</h2>
-            <p class="intro">La borne affiche l'adresse et les horaires sous le Djinn. Le nom, le RCS, l'e-mail et le téléphone restent ici, pour votre fiche : ils ne sont pas envoyés à la borne.</p>
+            <p class="intro">La borne affiche l'adresse et les horaires sous le Djinn. Le Djinn connaît aussi le nom et les services, pour répondre aux clients. Le RCS, l'e-mail et le téléphone restent ici, pour votre fiche.</p>
             <div class="champ"><label for="nom_etablissement">Nom de l'établissement</label><input id="nom_etablissement" maxlength="80" autocomplete="organization" /></div>
             <div class="champ"><label for="rcs_siret">Numéro RCS / SIRET</label><input id="rcs_siret" maxlength="60" autocomplete="off" /></div>
             <div class="champ"><label for="email_contact">E-mail de contact</label><input id="email_contact" type="email" maxlength="120" autocomplete="email" /></div>
@@ -65,18 +65,7 @@
             <div class="champ"><label for="horaires">Horaires</label><input id="horaires" maxlength="80" /></div>
             <div class="champ"><label for="horaires_en">Horaires en anglais</label><input id="horaires_en" maxlength="80" lang="en" /></div>
             <div class="champ"><label for="horaires_es">Horaires en espagnol</label><input id="horaires_es" maxlength="80" lang="es" /></div>
-          </section>
-
-          <section id="accueil">
-            <h2>Mots d'accueil</h2>
-            <p class="intro">Ce que le Djinn dit en arrivant dans chaque espace. Un champ vide reprend la phrase d'origine, affichée en gris. Entourez un mot de deux étoiles pour le mettre en valeur : **Djinn Fizz**.</p>
-            <div class="langues" role="group" aria-label="Langue des mots d'accueil">
-              <button type="button" data-langue="fr" aria-pressed="true">Français</button>
-              <button type="button" data-langue="en" aria-pressed="false">Anglais</button>
-              <button type="button" data-langue="es" aria-pressed="false">Espagnol</button>
-            </div>
-            <div id="accueils"></div>
-            <p class="erreur" data-erreur="accueils" role="alert"></p>
+            <div class="champ large"><label for="services">Services et informations pratiques</label><textarea id="services" maxlength="800" rows="4" placeholder="Une information par ligne. Exemples : paquet cadeau, cabine d'essayage, retrait en boutique…"></textarea><small>Lu par le Djinn seulement. N'écrivez que ce qui est vrai : il le répétera aux clients.</small></div>
           </section>
 
           <section id="apparence">
@@ -134,6 +123,65 @@
             <div class="champ"><label for="solo-choix">Lecteur de la borne</label><select id="solo-choix"></select></div>
             <div class="champ"><label for="solo-code">Associer un nouveau lecteur</label><input id="solo-code" maxlength="11" autocomplete="off" autocapitalize="characters" placeholder="Code affiché par le Solo" /><p class="erreur" id="solo-erreur" role="alert"></p></div>
             <button type="submit" class="btn">Associer</button>
+          </section>
+        </form>
+      </div>
+    </div>
+
+    <div class="corps hidden" id="onglet-cerveau" role="tabpanel" aria-labelledby="tab-cerveau">
+      <nav aria-label="Rubriques du Cerveau du Djinn">
+        <a href="#personnages">Personnages</a>
+        <a href="#savoir">Boutique et jeux</a>
+        <a href="#guides">Guides produits</a>
+        <a href="#garde-fous">Garde-fous</a>
+        <a href="#essai">Zone d'essai</a>
+      </nav>
+
+      <div class="rubriques">
+        <form id="cerveau" novalidate>
+          <section id="personnages">
+            <h2>Personnages</h2>
+            <p class="intro">Ces textes passent par le brouillon, comme les réglages. La personnalité et le ton s'écrivent en français : le Djinn répond ensuite dans la langue du client. Pour un mot d'accueil, un champ vide reprend la phrase d'origine, en gris, et deux étoiles mettent un mot en valeur : **Djinn Fizz**.</p>
+            <div class="langues" role="group" aria-label="Langue des mots d'accueil"><span>Mots d'accueil en</span>
+              <button type="button" data-langue="fr" aria-pressed="true">Français</button>
+              <button type="button" data-langue="en" aria-pressed="false">Anglais</button>
+              <button type="button" data-langue="es" aria-pressed="false">Espagnol</button>
+            </div>
+            <div id="fiches-personnages"></div>
+            <p class="erreur" data-erreur="personnalites" role="alert"></p>
+            <p class="erreur" data-erreur="accueils" role="alert"></p>
+          </section>
+        </form>
+
+        <section id="savoir">
+          <h2>Boutique et jeux</h2>
+          <p class="intro">Le Djinn reçoit ce texte avec chaque question. Il s'écrit tout seul, d'après vos <button type="button" class="lien" data-onglet="reglages">réglages</button> et votre <button type="button" class="lien" data-onglet="catalogue">catalogue</button> : rien n'est à recopier ici.</p>
+          <details class="savoir"><summary>Voir ce que le Djinn sait, tel qu'enregistré</summary><pre id="contexte"></pre></details>
+        </section>
+
+        <section id="guides">
+          <h2>Guides produits</h2>
+          <p class="avis"><strong>Ces guides sont partagés avec Personal Shopper.</strong> Un guide enregistré ici change aussitôt dans les deux, sans passer par le brouillon ni par « Publier ». Sa recherche dans Personal Shopper est mise à jour en même temps, et l'ancienne version est gardée dans la base.</p>
+          <p class="erreur" id="guides-erreur" role="alert"></p>
+          <div id="liste-guides"></div>
+        </section>
+
+        <section id="garde-fous">
+          <h2><svg class="cadenas" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2.500"/></svg>Garde-fous verrouillés</h2>
+          <p class="intro">Ces règles passent avant tous les textes de cet onglet et ne se modifient pas ici. Le rappel sur les poppers est aussi vérifié après chaque réponse, et ajouté s'il manque. Aucune carte ne peut parler de poppers : elle est écartée des jeux, même affichée dans le catalogue.</p>
+          <ul id="liste-garde-fous"></ul>
+        </section>
+
+        <form id="form-essai" novalidate>
+          <section id="essai">
+            <h2>Zone d'essai</h2>
+            <p class="intro">Le Djinn répond avec les textes de cette page, même non enregistrés, et avec les mêmes garde-fous que sur la borne. Chaque question repart de zéro et coûte un appel à l'IA.</p>
+            <div class="champ"><label for="essai-espace">Personnage</label><select id="essai-espace"><option value="professeur">Le Professeur (Conseil Expert)</option><option value="animateur">L'Animateur (accueil)</option><option value="jeux">L'Animateur (Jeux Coquins)</option><option value="voyant">L'Astrologue (Horoscope)</option></select></div>
+            <div class="champ"><label for="essai-langue">Langue de la réponse</label><select id="essai-langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="es">Espagnol</option></select></div>
+            <div class="champ large"><label for="essai-question">Votre question</label><input id="essai-question" maxlength="500" autocomplete="off" placeholder="Jusqu'à quelle heure êtes-vous ouverts ?" /></div>
+            <button type="submit" class="btn" id="btn-essai">Poser la question</button>
+            <div class="essai-reponse large hidden" id="essai-reponse" aria-live="polite"><p id="essai-texte"></p><small id="essai-origine"></small></div>
+            <p class="erreur" id="essai-erreur" role="alert"></p>
           </section>
         </form>
       </div>
@@ -200,9 +248,11 @@
 
   <script src="/accueils.js"></script>
   <script src="/traductions.js"></script>
+  <script src="/repliques.js"></script>
   <script src="/admin-apercu.js"></script>
   <script src="/carte.js"></script>
   <script src="/admin.js"></script>
+  <script src="/admin-cerveau.js"></script>
   <script src="/admin-image.js"></script>
   <script src="/admin-catalogue.js"></script>
 </body>

@@ -1,5 +1,7 @@
 /* Réglages de la boutique, modifiables dans /admin : valeurs par défaut, contrôle avant enregistrement, et ce que la
    borne en reçoit. Une colonne vide ou absente reprend la valeur d'ici : la borne fonctionne même sans elle. */
+import { LONGUEURS, PERSONNALITES } from "./personnages.mjs";
+
 export const PERSONNAGES_ACCUEIL = ["animateur", "jeux", "professeur", "voyant"];
 const LANGUES = ["fr", "en", "es"];
 export const TRANSITIONS = ["celeste", "glissement", "grimoire", "aucune"]; /* styles dessinés dans public/transitions.css */
@@ -26,7 +28,9 @@ const DEFAUTS = {
   horaires: "7j/7, de 10 h à 2 h",
   horaires_en: "Open daily, 10 am to 2 am",
   horaires_es: "Todos los días, de 10:00 a 2:00",
-  accueils: {}
+  services: "",
+  accueils: {},
+  personnalites: {}
 };
 
 const erreur = (message) => { throw new Error(message); };
@@ -35,6 +39,12 @@ const entier = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max
 const texte = (max) => (v) => {
   if (typeof v !== "string") erreur("Texte attendu.");
   const net = v.replace(/\s+/g, " ").trim();
+  return net.length <= max ? net : erreur(`${max} caractères au plus (${net.length} actuellement).`);
+};
+/* Plusieurs lignes permises */
+const paragraphe = (max) => (v) => {
+  if (typeof v !== "string") erreur("Texte attendu.");
+  const net = v.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return net.length <= max ? net : erreur(`${max} caractères au plus (${net.length} actuellement).`);
 };
 const delai = (min, max) => (v) => (Number.isInteger(v) && v >= min && v <= max ? v : erreur(`De ${min / 60} à ${max / 60} minutes.`.replaceAll(".5", ",5")));
@@ -66,12 +76,23 @@ const CONTROLES = {
   horaires: texte(80),
   horaires_en: texte(80),
   horaires_es: texte(80),
+  services: paragraphe(800),
   accueils(v) {
     if (!v || typeof v !== "object" || Array.isArray(v)) erreur("Textes d'accueil illisibles.");
     const nets = {};
     for (const nom of PERSONNAGES_ACCUEIL) for (const langue of LANGUES) {
       const phrase = texte(220)(v[nom]?.[langue] ?? "");
       if (phrase) (nets[nom] ||= {})[langue] = phrase;
+    }
+    return nets;
+  },
+  /* Un texte laissé tel quel n'est pas enregistré : il suivra une éventuelle retouche de celui d'origine */
+  personnalites(v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) erreur("Personnalités illisibles.");
+    const nets = {};
+    for (const [nom, origine] of Object.entries(PERSONNALITES)) for (const [champ, max] of Object.entries(LONGUEURS)) {
+      const net = paragraphe(max)(v[nom]?.[champ] ?? "");
+      if (net && net !== origine[champ]) (nets[nom] ||= {})[champ] = net;
     }
     return nets;
   }
@@ -103,7 +124,7 @@ export function enVigueur({ brouillon, ...publies }, apercu = estApercu()) {
   return apercu && brouillon ? { ...publies, ...controler(brouillon).valeurs } : publies;
 }
 
-/* Ce que la borne affiche dès l'accueil. Rien ici n'est confidentiel : ni le RCS, ni l'e-mail, ni le téléphone n'y sont. */
+/* Ce que la borne affiche dès l'accueil. Rien ici n'est confidentiel : ni le RCS, ni l'e-mail, ni le téléphone, ni les personnalités n'y sont. */
 export function pourLaBorne(reglages) {
   const r = completer(reglages);
   return {

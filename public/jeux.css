@@ -148,8 +148,7 @@
 .soiree-qr canvas { flex-shrink: 0; width: min(340px, 52dvh, 34vw); height: min(340px, 52dvh, 34vw); border-radius: 10px; }
 .soiree-qr > div { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 270px; }
 .soiree-qr h2 { font-size: 1.6rem; }
-[data-ecran="bal"] { justify-content: center; gap: 22px; }
-[data-ecran="bal"] h2 { font-size: 1.8rem; }
+[data-ecran="soiree"] { overflow-y: auto; }
 
 /* ================= VOILE ================= */
 .voile { position: absolute; inset: -16px -20px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 20px; overflow-y: auto; background: rgba(11, 7, 20, 0.96); text-align: center; }

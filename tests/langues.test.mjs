@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const TRADUCTIONS = new Function(`${lire("public/traductions.js")}; return TRADUCTIONS;`)();
+const TRADUCTIONS = new Function(`${lire("public/traductions.js")}; ${lire("public/repliques.js")}; return TRADUCTIONS;`)();
 const source = lire("netlify/lib/traductions.mjs");
 const { traduireCarte } = await import("../netlify/lib/traductions.mjs");
 const { devinerLangue, langueValide } = await import("../netlify/lib/langues.mjs");
@@ -24,7 +24,7 @@ test("chaque phrase écrite dans les deux pages est traduite", () => {
 });
 
 test("chaque phrase posée par les scripts est traduite", () => {
-  for (const f of ["accueils.js", "borne.js", "jeux.js", "main.js", "carte.js"]) {
+  for (const f of ["accueils.js", "borne.js", "jeux.js", "main.js", "carte.js", "soiree.js"]) {
     const code = lire(`public/${f}`).replace(/\/\*[\s\S]*?\*\//g, "").replace(/console\.\w+\(.*$/gm, "");
     for (const [, brut] of code.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
       const t = JSON.parse(`"${brut}"`);
@@ -70,7 +70,7 @@ test("le script de la migration V2 porte les mêmes textes que le code, chacun l
 });
 
 test("un drapeau touché fixe la langue du Djinn ; sans drapeau, chacun peut écrire dans la sienne", async () => {
-  const { consigneLangue, rappelLangue } = await import("../netlify/functions/chat.mjs");
+  const { consigneLangue, rappelLangue } = await import("../netlify/lib/cerveau.mjs");
   for (const [langue, nom] of Object.entries({ fr: "français", en: "anglais", es: "espagnol" })) {
     assert.match(consigneLangue(langue, true), new RegExp(`a choisi le ${nom}`));
     assert.doesNotMatch(consigneLangue(langue, true), /langue du dernier message/);
@@ -93,14 +93,14 @@ test("seules les trois langues sont acceptées", () => {
 });
 
 test("le rappel de sécurité sur les poppers est garanti dans les trois langues", async () => {
-  const { ensurePoppersWarning } = await import("../netlify/functions/chat.mjs");
+  const { ensurePoppersWarning } = await import("../netlify/lib/cerveau.mjs");
   const ecrits = { fr: /hypotenseur/, en: /blood-pressure/, es: /hipotensores/ };
   for (const [langue, terme] of Object.entries(ecrits)) {
-    const reponse = ensurePoppersWarning("professeur", "poppers ?", "Propyl.", langue);
+    const reponse = ensurePoppersWarning("poppers ?", "Propyl.", langue);
     assert.match(reponse, terme);
     assert.match(reponse, /Viagra.*Cialis.*Levitra/);
-    assert.equal(ensurePoppersWarning("professeur", "poppers ?", reponse, langue), reponse); /* jamais en double */
+    assert.equal(ensurePoppersWarning("poppers ?", reponse, langue), reponse); /* jamais en double */
   }
-  assert.match(ensurePoppersWarning("professeur", "¿Qué es el amilo?", "Es fuerte.", "es"), /hipotensores/);
-  assert.equal(ensurePoppersWarning("professeur", "Une bougie ?", "Oui.", "fr"), "Oui.");
+  assert.match(ensurePoppersWarning("¿Qué es el amilo?", "Es fuerte.", "es"), /hipotensores/);
+  assert.equal(ensurePoppersWarning("Une bougie ?", "Oui.", "fr"), "Oui.");
 });

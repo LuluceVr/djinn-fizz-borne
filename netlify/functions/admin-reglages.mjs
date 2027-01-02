@@ -1,12 +1,13 @@
-import { longueurConsignes } from "./chat.mjs";
 import { refusAdmin } from "../lib/administration.mjs";
 import { codeAttendu } from "../lib/caisse.mjs";
-import { oublier, supabase } from "../lib/cartes.mjs";
+import { boutique, oublier, supabase } from "../lib/cartes.mjs";
+import { consignes } from "../lib/cerveau.mjs";
 import { couts } from "../lib/couts.mjs";
+import { PERSONNALITES } from "../lib/personnages.mjs";
 import { completer, controler, estApercu } from "../lib/reglages.mjs";
 
-/* Le plus long des trois : celui du Conseil Expert, avec les guides de la boutique */
-const estimer = async () => couts(await longueurConsignes().catch(() => 20_000));
+/* Les consignes les plus longues : celles du Conseil Expert, avec les guides de la boutique */
+const estimer = async () => couts(await boutique().then((donnees) => consignes("professeur", { langue: "fr", fixee: true, donnees }).length, () => 20_000));
 
 const repondre = (corps, status = 200) => Response.json(corps, { status, headers: { "Cache-Control": "no-store" } });
 const LIGNE = "config_djinn?id=eq.1";
@@ -19,6 +20,7 @@ const montrer = (ligne) => ({
   modifie: ligne.modifie_le,
   publies: completer(ligne),
   brouillon: ligne.brouillon ? { ...completer(ligne), ...controler(ligne.brouillon).valeurs } : null,
+  origine: PERSONNALITES,
   codeDefini: codeAttendu({ ...ligne, code_caisse_actif: true }) !== ""
 });
 

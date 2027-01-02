@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="borne.css" />
   <link rel="stylesheet" href="carte.css" />
   <link rel="stylesheet" href="jeux.css" />
+  <link rel="stylesheet" href="soiree.css" />
   <link rel="stylesheet" href="transitions.css" />
 </head>
 <body>
@@ -280,7 +281,7 @@
             <div class="noms" id="noms"></div>
             <div class="surnoms" id="surnoms"></div>
             <div class="clavier" id="clavier"></div>
-            <div class="controls-row"><button type="button" class="btn btn-primary" id="btn-distribuer">Distribuer les cartes</button></div>
+            <div class="controls-row"><button type="button" class="btn hidden" id="btn-retour-partie">Retour à la partie</button><button type="button" class="btn btn-primary" id="btn-distribuer">Distribuer les cartes</button></div>
           </div>
 
           <div class="ecran hidden" data-ecran="qr">
@@ -296,11 +297,8 @@
             </div>
           </div>
 
-          <div class="ecran hidden" data-ecran="bal">
-            <h2 class="centre" id="bal-titre"></h2>
-            <p class="muted centre">Chacun joue à son tour une carte de sa main, puis la défausse. Toute carte peut être refusée.</p>
-            <div class="noms" id="bal-noms"></div>
-            <div class="controls-row"><button type="button" class="btn" id="btn-redistribuer"></button></div>
+          <div class="ecran hidden" data-ecran="soiree">
+            <div id="tablee"></div>
           </div>
 
           <div class="voile hidden" id="voile">
@@ -448,10 +446,12 @@
   <script src="qr.js"></script>
   <script src="traductions.js"></script>
   <script src="accueils.js"></script>
+  <script src="repliques.js"></script>
   <script src="langue.js"></script>
   <script src="borne.js"></script>
   <script src="sons.js"></script>
   <script src="carte.js"></script>
+  <script src="soiree.js"></script>
   <script src="jeux.js"></script>
 </body>
 </html>

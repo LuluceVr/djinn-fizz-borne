@@ -1,7 +1,7 @@
 /* Administration : session, réglages, brouillon, propagation, et limites anti-abus. Aucun réseau extérieur. */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { fauxSupabase, stockage } from "./outils/serveur.mjs";
+import { fauxSupabase, fluxIA, stockage } from "./outils/serveur.mjs";
 
 const MOT_DE_PASSE = "un-mot-de-passe-long";
 Object.assign(process.env, { UNLOCK_SECRET: "secret-de-test", ADMIN_PASSWORD: MOT_DE_PASSE, SUPABASE_URL: "http://supabase.test", SUPABASE_SERVICE_ROLE_KEY: "test", OPENAI_API_KEY: "test", OPENROUTER_API_KEY: "test" });
@@ -19,7 +19,7 @@ globalThis.fetch = async (url, options) => {
   }
   if (hostname === "supabase.test") return base.repondre(url, options);
   ia.push({ hostname, options });
-  return hostname === "openrouter.ai" ? Response.json({ choices: [{ message: { content: "Oui." } }] })
+  return hostname === "openrouter.ai" ? fluxIA("Oui.")
     : String(url).includes("speech") ? new Response("son") : Response.json({ text: "Bonsoir" });
 };
 console.error = () => { /* pannes simulées */ };
@@ -27,7 +27,8 @@ console.error = () => { /* pannes simulées */ };
 const { default: connexion } = await import("../netlify/functions/admin-connexion.mjs");
 const { default: admin } = await import("../netlify/functions/admin-reglages.mjs");
 const { default: borne } = await import("../netlify/functions/boutique.mjs");
-const { default: chat, nettoyerHistorique } = await import("../netlify/functions/chat.mjs");
+const { default: chat } = await import("../netlify/functions/chat.mjs");
+const { nettoyerHistorique } = await import("../netlify/lib/cerveau.mjs");
 const { default: ecoute } = await import("../netlify/functions/ecoute.mjs");
 const { connecter, connecte } = await import("../netlify/lib/comptoir.mjs");
 const { ouvrirSession } = await import("../netlify/lib/administration.mjs");
@@ -188,8 +189,8 @@ test("la page d'administration propose tous les réglages du serveur, et aucun a
   const { CHAMPS } = await import("../netlify/lib/reglages.mjs");
   const page = readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
   const formulaire = page.slice(page.indexOf('id="reglages"'), page.indexOf("</form>", page.indexOf('id="reglages"')));
-  const poses = [...formulaire.matchAll(/<(?:input|select) id="(\w+)"/g)].map((m) => m[1]);
-  const aPart = CHAMPS.filter((c) => !poses.includes(c)); /* écrits par admin.js : mots d'accueil */
+  const poses = [...formulaire.matchAll(/<(?:input|select|textarea) id="(\w+)"/g)].map((m) => m[1]);
+  const aPart = CHAMPS.filter((c) => !poses.includes(c)); /* écrits par admin.js, onglet « Cerveau du Djinn » */
   assert.deepEqual(poses.filter((p) => !CHAMPS.includes(p)), []);
-  assert.deepEqual(aPart, ["accueils"]);
+  assert.deepEqual(aPart, ["accueils", "personnalites"]);
 });
