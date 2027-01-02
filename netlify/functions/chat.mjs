@@ -1,15 +1,9 @@
 import { boutique } from "../lib/cartes.mjs";
 import { lireQuestion, lireReponse, ouvrirReponse, produitsDemandes } from "../lib/cerveau.mjs";
 import { MODELES } from "../lib/couts.mjs";
+import { voixDe } from "../lib/personnages.mjs";
 import { permis } from "../lib/quotas.mjs";
 import { completer } from "../lib/reglages.mjs";
-
-const VOICES = {
-  animateur: "onyx",
-  jeux: "onyx",
-  professeur: "echo",
-  voyant: "fable"
-};
 
 async function synthesizeSpeech(text, persona, apiKey) {
   try {
@@ -21,7 +15,7 @@ async function synthesizeSpeech(text, persona, apiKey) {
       },
       body: JSON.stringify({
         model: MODELES.voix,
-        voice: VOICES[persona] || "onyx",
+        voice: voixDe(persona),
         input: text
       })
     });

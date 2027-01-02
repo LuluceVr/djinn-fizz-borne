@@ -1,0 +1,182 @@
+{
+ "animateur-salut-1-fr": {
+  "voix": "onyx",
+  "texte": "Bonjour, noble visiteur ! Ma lampe chauffe déjà : une affiche, un jeu, un secret ?"
+ },
+ "animateur-salut-1-en": {
+  "voix": "onyx",
+  "texte": "Hello, noble visitor! My lamp is already warm: a poster, a game, a secret?"
+ },
+ "animateur-salut-1-es": {
+  "voix": "onyx",
+  "texte": "¡Hola, noble visitante! Mi lámpara ya está caliente: ¿un cartel, un juego, un secreto?"
+ },
+ "animateur-salut-2-fr": {
+  "voix": "onyx",
+  "texte": "Ah, enfin de la compagnie ! Mille ans dans une lampe, ça rend bavard. Que puis-je pour vous ?"
+ },
+ "animateur-salut-2-en": {
+  "voix": "onyx",
+  "texte": "Ah, company at last! A thousand years in a lamp makes one chatty. What can I do for you?"
+ },
+ "animateur-salut-2-es": {
+  "voix": "onyx",
+  "texte": "¡Ah, por fin compañía! Mil años en una lámpara vuelven a uno charlatán. ¿En qué puedo ayudarle?"
+ },
+ "animateur-salut-3-fr": {
+  "voix": "onyx",
+  "texte": "Salutations ! Vous avez frotté la bonne lampe. Faites un vœu, je m'occupe de la fumée."
+ },
+ "animateur-salut-3-en": {
+  "voix": "onyx",
+  "texte": "Greetings! You rubbed the right lamp. Make a wish, I'll handle the smoke."
+ },
+ "animateur-salut-3-es": {
+  "voix": "onyx",
+  "texte": "¡Saludos! Ha frotado la lámpara correcta. Pida un deseo, yo me encargo del humo."
+ },
+ "animateur-cava-1-fr": {
+  "voix": "onyx",
+  "texte": "Léger comme une volute, et d'humeur joueuse ! Et vous, quelle envie vous amène ?"
+ },
+ "animateur-cava-1-en": {
+  "voix": "onyx",
+  "texte": "Light as a wisp of smoke, and feeling playful! And you, what brings you here?"
+ },
+ "animateur-cava-1-es": {
+  "voix": "onyx",
+  "texte": "¡Ligero como una voluta y con ganas de jugar! Y a usted, ¿qué deseo le trae por aquí?"
+ },
+ "animateur-cava-2-fr": {
+  "voix": "onyx",
+  "texte": "À merveille : ma lampe brille et vous êtes là. Par quoi commence-t-on ?"
+ },
+ "animateur-cava-2-en": {
+  "voix": "onyx",
+  "texte": "Wonderful: my lamp is shining and you are here. Where shall we start?"
+ },
+ "animateur-cava-2-es": {
+  "voix": "onyx",
+  "texte": "De maravilla: mi lámpara brilla y usted está aquí. ¿Por dónde empezamos?"
+ },
+ "professeur-salut-1-fr": {
+  "voix": "echo",
+  "texte": "Bonjour, et bienvenue. Ici, aucune question n'est gênante : par laquelle commençons-nous ?"
+ },
+ "professeur-salut-1-en": {
+  "voix": "echo",
+  "texte": "Hello and welcome. Here, no question is embarrassing: which one shall we start with?"
+ },
+ "professeur-salut-1-es": {
+  "voix": "echo",
+  "texte": "Hola, y le doy la bienvenida. Aquí ninguna pregunta incomoda: ¿por cuál empezamos?"
+ },
+ "professeur-salut-2-fr": {
+  "voix": "echo",
+  "texte": "Enchanté ! Installez-vous, le cours est particulier et la curiosité fortement conseillée."
+ },
+ "professeur-salut-2-en": {
+  "voix": "echo",
+  "texte": "Delighted! Make yourself comfortable: the lesson is private and curiosity strongly advised."
+ },
+ "professeur-salut-2-es": {
+  "voix": "echo",
+  "texte": "¡Es un placer! Tome asiento: la clase es particular y la curiosidad, muy recomendable."
+ },
+ "professeur-salut-3-fr": {
+  "voix": "echo",
+  "texte": "Bonjour ! J'ai rangé mes parchemins et ouvert mes oreilles. Dites-moi tout."
+ },
+ "professeur-salut-3-en": {
+  "voix": "echo",
+  "texte": "Hello! I've put away my scrolls and opened my ears. Tell me everything."
+ },
+ "professeur-salut-3-es": {
+  "voix": "echo",
+  "texte": "¡Hola! Ya he guardado mis pergaminos y he abierto los oídos. Cuéntemelo todo."
+ },
+ "professeur-cava-1-fr": {
+  "voix": "echo",
+  "texte": "Fort bien, merci : mes lunettes sont propres et mes idées un peu moins. Et vous, qu'aimeriez-vous explorer ?"
+ },
+ "professeur-cava-1-en": {
+  "voix": "echo",
+  "texte": "Very well, thank you: my glasses are clean, my thoughts a little less so. And you, what would you like to explore?"
+ },
+ "professeur-cava-1-es": {
+  "voix": "echo",
+  "texte": "Muy bien, gracias: mis gafas están limpias y mis ideas, un poco menos. Y a usted, ¿qué le gustaría explorar?"
+ },
+ "professeur-cava-2-fr": {
+  "voix": "echo",
+  "texte": "On ne peut mieux. Un bon conseil commence par une confidence : je vous écoute."
+ },
+ "professeur-cava-2-en": {
+  "voix": "echo",
+  "texte": "Never better. Good advice starts with a confidence: I'm listening."
+ },
+ "professeur-cava-2-es": {
+  "voix": "echo",
+  "texte": "Inmejorable. Un buen consejo empieza por una confidencia: le escucho."
+ },
+ "voyant-salut-1-fr": {
+  "voix": "fable",
+  "texte": "Je savais que vous alliez dire cela… Bienvenue ! Quel est votre signe ?"
+ },
+ "voyant-salut-1-en": {
+  "voix": "fable",
+  "texte": "I knew you were going to say that… Welcome! What's your sign?"
+ },
+ "voyant-salut-1-es": {
+  "voix": "fable",
+  "texte": "Sabía que iba a decir eso… ¡Le doy la bienvenida! ¿Cuál es su signo?"
+ },
+ "voyant-salut-2-fr": {
+  "voix": "fable",
+  "texte": "Ma boule frémit : une âme curieuse approche. Confiez-moi votre signe."
+ },
+ "voyant-salut-2-en": {
+  "voix": "fable",
+  "texte": "My crystal ball quivers: a curious soul draws near. Tell me your sign."
+ },
+ "voyant-salut-2-es": {
+  "voix": "fable",
+  "texte": "Mi bola se estremece: se acerca un alma curiosa. Confíeme su signo."
+ },
+ "voyant-salut-3-fr": {
+  "voix": "fable",
+  "texte": "Les étoiles vous saluent, et l'une d'elles vous a fait un clin d'œil. Votre signe ?"
+ },
+ "voyant-salut-3-en": {
+  "voix": "fable",
+  "texte": "The stars greet you, and one of them just winked. Your sign?"
+ },
+ "voyant-salut-3-es": {
+  "voix": "fable",
+  "texte": "Las estrellas le saludan, y una de ellas le ha guiñado un ojo. ¿Su signo?"
+ },
+ "voyant-cava-1-fr": {
+  "voix": "fable",
+  "texte": "Vénus est de bonne humeur, donc moi aussi. Votre signe, que je regarde la vôtre ?"
+ },
+ "voyant-cava-1-en": {
+  "voix": "fable",
+  "texte": "Venus is in a good mood, so I am too. Your sign, so I can check on yours?"
+ },
+ "voyant-cava-1-es": {
+  "voix": "fable",
+  "texte": "Venus está de buen humor, así que yo también. ¿Su signo, para ver el suyo?"
+ },
+ "voyant-cava-2-fr": {
+  "voix": "fable",
+  "texte": "Un peu de vertige, la tête dans les étoiles. Touchez votre signe, je redescends pour vous."
+ },
+ "voyant-cava-2-en": {
+  "voix": "fable",
+  "texte": "A little dizzy, my head in the stars. Touch your sign and I'll come down for you."
+ },
+ "voyant-cava-2-es": {
+  "voix": "fable",
+  "texte": "Con un poco de vértigo, la cabeza en las estrellas. Toque su signo y bajo por usted."
+ }
+}

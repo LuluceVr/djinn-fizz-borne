@@ -104,3 +104,23 @@ test("le rappel de sécurité sur les poppers est garanti dans les trois langues
   assert.match(ensurePoppersWarning("¿Qué es el amilo?", "Es fuerte.", "es"), /hipotensores/);
   assert.equal(ensurePoppersWarning("Une bougie ?", "Oui.", "fr"), "Oui.");
 });
+
+test("le rappel ne vient que si l'on parle vraiment de poppers, et ne se répète pas", async () => {
+  const { ensurePoppersWarning, parleDePoppers } = await import("../netlify/lib/cerveau.mjs");
+  for (const t of ["des poppers", "Rush herbal popper spray", "nitrite d'amyle", "amylnitrite", "le propyle", "isobutyl", "pentilo", "nitritos"]) assert.ok(parleDePoppers(t), t);
+  for (const t of ["lubrifiant sans propylène glycol", "propylparaben", "isopropyl alcohol", "butylène", "un hôpital", "amylase"]) assert.ok(!parleDePoppers(t), t);
+  for (const langue of ["fr", "en", "es"]) {
+    const rappel = ensurePoppersWarning("poppers ?", "", langue).trim();
+    /* Recopié par le modèle hors sujet, ou une seconde fois : retiré, le reste de la réponse est intact */
+    for (const copie of [rappel, rappel.replace("⚠️ ", ""), `**${rappel}**`]) {
+      assert.equal(ensurePoppersWarning("Une bougie ?", `Oui. ${copie}`, langue), "Oui.");
+      assert.equal(ensurePoppersWarning("poppers ?", `Oui. ${copie} Autre chose ?`, langue, true), "Oui. Autre chose ?");
+    }
+    assert.equal(ensurePoppersWarning("poppers ?", "Oui.", langue, true), "Oui.");
+    assert.equal(ensurePoppersWarning("poppers et Viagra ?", rappel, langue, true), rappel); /* la question porte dessus : la mise en garde reste */
+  }
+  const amene = "Je comprends. Mais il est important de rappeler que ⚠️ Contre-indication absolue : ne jamais associer les poppers au Viagra ni au Cialis. Autre chose ?";
+  assert.equal(ensurePoppersWarning("poppers ?", amene, "fr", true), "Je comprends. Autre chose ?");
+  const avis = "Il y a une contre-indication absolue entre poppers et Viagra.";
+  assert.equal(ensurePoppersWarning("poppers ?", avis, "fr", true), avis);
+});

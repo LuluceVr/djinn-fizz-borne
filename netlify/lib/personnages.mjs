@@ -15,3 +15,8 @@ export const PERSONNALITES = {
   }
 };
 export const LONGUEURS = { personnalite: 1000, ton: 300 };
+
+/* Voix d'OpenAI de chaque personnage. Les salutations enregistrées (public/voix) ont la même : en changer une ici demande de
+   relancer sources/voix/generer.mjs. */
+const VOIX = { animateur: "onyx", professeur: "echo", voyant: "fable" };
+export const voixDe = (espace) => VOIX[espace] || VOIX.animateur; /* « jeux » : l'Animateur */
